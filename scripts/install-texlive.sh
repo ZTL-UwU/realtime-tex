@@ -24,7 +24,7 @@ PACKAGES=(
   pgf hyperref csquotes
   enumitem multirow ulem cancel wrapfig titlesec siunitx algorithms algorithmicx framed soul
   pgfplots circuitikz xecjk xypic gensymb regexpatch haranoaji luatexja ieeetran
-  newtx txfonts kastrup import subfiles
+  newtx txfonts kastrup import subfiles changepage
 )
 
 WINDOWS=0
@@ -57,7 +57,8 @@ if [ ! -e "$BIN/$TLMGR" ]; then
     echo "TEXMFHOME $TEXDIR/texmf-home"; } > "$WORK/texlive.profile"
   if [ "$WINDOWS" = 1 ]; then
     curl -fsSL --retry 5 --retry-delay 3 -o "$WORK/install-tl.zip" "$TL_REPO/install-tl.zip"
-    unzip -q -o "$WORK/install-tl.zip" -d "$WORK"
+    # Git Bash has no unzip everywhere, but Windows' own tar reads zip files
+    "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$WORK/install-tl.zip")" -C "$(cygpath -w "$WORK")"
     INSTALLER_DIR="$(find "$WORK" -maxdepth 1 -type d -name 'install-tl-*' | sort | tail -n1)"
     # the batch file runs the installer with TeX Live's own Perl
     cmd //c "$(cygpath -w "$INSTALLER_DIR/install-tl-windows.bat")" -no-gui \
