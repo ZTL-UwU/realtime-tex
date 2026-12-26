@@ -274,11 +274,7 @@ pub(crate) fn src_path(dir: &Path, key: &str) -> Result<PathBuf> {
 pub fn load_capture(saved: &Saved) -> Result<CaptureResult> {
     let job = &saved.manifest.layout.jobname;
     let jp = saved.dir.join(format!("{job}.rtex.json"));
-    let mut json: crate::capture::CaptureJson = serde_json::from_str(
-        &std::fs::read_to_string(&jp).with_context(|| format!("read {}", jp.display()))?,
-    )
-    .with_context(|| format!("parse {}", jp.display()))?;
-    json.finalize();
+    let json = crate::capture::CaptureJson::read(&jp)?;
     Ok(CaptureResult {
         out_dir: saved.dir.clone(),
         jobname: job.clone(),

@@ -5,8 +5,9 @@ use crate::texlive::TexLive;
 use anyhow::{bail, Context, Result};
 use rtex_dl::{DisplayList, Sp};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -67,6 +68,30 @@ pub struct GroupState {
     pub color: Option<String>,
 }
 
+thread_local! {
+    /// The tables read so far, by their JSON, while a capture is read.
+    static TABLES: std::cell::RefCell<HashMap<String, Arc<dyn std::any::Any>>> = Default::default();
+}
+
+/// Most units have the same registers as others, so equal tables are kept once.
+fn shared<'de, D, T>(d: D) -> Result<Arc<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de> + Serialize + 'static,
+{
+    use serde::de::Error;
+    let table = T::deserialize(d)?;
+    let key = serde_json::to_string(&table).map_err(D::Error::custom)?;
+    TABLES.with_borrow_mut(|tables| {
+        let new = || Arc::new(Arc::new(table)) as Arc<dyn std::any::Any>;
+        let found = tables.entry(key).or_insert_with(new);
+        found
+            .downcast_ref::<Arc<T>>()
+            .cloned()
+            .ok_or_else(|| D::Error::custom("a table of another kind"))
+    })
+}
+
 /// A fast-path unit as seen by the capture run: a top-level paragraph, a block environment
 /// or a heading, with the state in force when it began and where its rows were shipped.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -106,13 +131,13 @@ pub struct CapturedUnit {
     pub thefmt: serde_json::Value,
     /// Absolute `\the<counter>` bodies at unit begin (filled by `CaptureJson::finalize`).
     #[serde(skip)]
-    pub abs_thefmt: BTreeMap<String, String>,
+    pub abs_thefmt: Arc<BTreeMap<String, String>>,
     /// Meanings of the macros the body (re)defines that changed since the previous unit (delta).
     #[serde(default)]
     pub macros: serde_json::Value,
     /// Absolute meanings at unit begin (filled by `CaptureJson::finalize`).
     #[serde(skip)]
-    pub abs_macros: BTreeMap<String, String>,
+    pub abs_macros: Arc<BTreeMap<String, String>>,
     #[serde(default)]
     pub everypar: String,
     #[serde(default)]
@@ -133,17 +158,17 @@ pub struct CapturedUnit {
     /// and `color` are the ones outside of it).
     #[serde(default)]
     pub group: Option<GroupState>,
-    #[serde(default)]
-    pub ints: BTreeMap<String, i64>,
-    #[serde(default)]
-    pub dims: BTreeMap<String, i64>,
-    #[serde(default)]
-    pub glues: BTreeMap<String, Vec<f64>>,
+    #[serde(default, deserialize_with = "shared")]
+    pub ints: Arc<BTreeMap<String, i64>>,
+    #[serde(default, deserialize_with = "shared")]
+    pub dims: Arc<BTreeMap<String, i64>>,
+    #[serde(default, deserialize_with = "shared")]
+    pub glues: Arc<BTreeMap<String, Vec<f64>>>,
     #[serde(default)]
     pub parshape: Option<serde_json::Value>,
     /// Absolute counter values at unit begin (filled by `CaptureJson::finalize`).
     #[serde(skip)]
-    pub abs_counters: BTreeMap<String, i64>,
+    pub abs_counters: Arc<BTreeMap<String, i64>>,
 }
 
 impl CapturedParagraph {
@@ -167,12 +192,12 @@ pub struct CapturedParagraph {
     pub file: Option<String>,
     #[serde(default)]
     pub lines: Option<i64>,
-    #[serde(default)]
-    pub ints: BTreeMap<String, i64>,
-    #[serde(default)]
-    pub dims: BTreeMap<String, i64>,
-    #[serde(default)]
-    pub glues: BTreeMap<String, Vec<f64>>,
+    #[serde(default, deserialize_with = "shared")]
+    pub ints: Arc<BTreeMap<String, i64>>,
+    #[serde(default, deserialize_with = "shared")]
+    pub dims: Arc<BTreeMap<String, i64>>,
+    #[serde(default, deserialize_with = "shared")]
+    pub glues: Arc<BTreeMap<String, Vec<f64>>>,
     #[serde(default)]
     pub parshape: Option<serde_json::Value>,
     #[serde(default)]
@@ -228,6 +253,18 @@ pub struct CaptureJson {
 }
 
 impl CaptureJson {
+    /// Reads what a pass wrote.
+    pub fn read(path: &Path) -> Result<CaptureJson> {
+        let text =
+            std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
+        let read = serde_json::from_str(&text);
+        TABLES.take();
+        let mut json: CaptureJson =
+            read.with_context(|| format!("parsing capture json {}", path.display()))?;
+        json.finalize();
+        Ok(json)
+    }
+
     /// `pics` as a map (empty when the pass recorded none).
     pub fn recorded_pics(&self) -> BTreeMap<String, crate::piccache::RecordedPic> {
         serde_json::from_value(self.pics.clone()).unwrap_or_default()
@@ -235,28 +272,29 @@ impl CaptureJson {
 
     /// Reconstruct absolute counter values from the per-unit deltas (units are in document order).
     pub fn finalize(&mut self) {
-        let mut acc: BTreeMap<String, i64> = BTreeMap::new();
-        let mut fmt: BTreeMap<String, String> = BTreeMap::new();
-        let mut mac: BTreeMap<String, String> = BTreeMap::new();
+        let mut acc: Arc<BTreeMap<String, i64>> = Default::default();
+        let mut fmt: Arc<BTreeMap<String, String>> = Default::default();
+        let mut mac: Arc<BTreeMap<String, String>> = Default::default();
+        // units share a table until one changes it, and the deltas are not needed again
         for u in &mut self.units {
-            if let serde_json::Value::Object(m) = &u.counters {
+            if let serde_json::Value::Object(m) = std::mem::take(&mut u.counters) {
                 for (k, v) in m {
                     if let Some(n) = v.as_i64() {
-                        acc.insert(k.clone(), n);
+                        Arc::make_mut(&mut acc).insert(k, n);
                     }
                 }
             }
-            if let serde_json::Value::Object(m) = &u.thefmt {
+            if let serde_json::Value::Object(m) = std::mem::take(&mut u.thefmt) {
                 for (k, v) in m {
-                    if let Some(b) = v.as_str() {
-                        fmt.insert(k.clone(), b.to_string());
+                    if let serde_json::Value::String(b) = v {
+                        Arc::make_mut(&mut fmt).insert(k, b);
                     }
                 }
             }
-            if let serde_json::Value::Object(m) = &u.macros {
+            if let serde_json::Value::Object(m) = std::mem::take(&mut u.macros) {
                 for (k, v) in m {
-                    if let Some(b) = v.as_str() {
-                        mac.insert(k.clone(), b.to_string());
+                    if let serde_json::Value::String(b) = v {
+                        Arc::make_mut(&mut mac).insert(k, b);
                     }
                 }
             }
@@ -509,10 +547,7 @@ pub fn collect_capture(
             );
         }
         {
-            let mut j: CaptureJson = serde_json::from_str(&std::fs::read_to_string(&jp)?)
-                .with_context(|| format!("parsing capture json {}", jp.display()))?;
-            j.finalize();
-            j
+            CaptureJson::read(&jp)?
         }
     } else {
         CaptureJson {
