@@ -68,9 +68,10 @@ end
 
 local RUNNING = -1073741824  -- null_flag: running dimension for rules
 local RS = node.subtypes("rule")
-local RULE_IMAGE, RULE_EMPTY, RULE_USER, RULE_OUTLINE = 2, 3, 4, 9
+-- a "box" rule draws a saved box (\useboxresource), such as an image with `trim, clip`
+local RULE_BOX, RULE_IMAGE, RULE_EMPTY, RULE_USER, RULE_OUTLINE = 1, 2, 3, 4, 9
 for k, v in pairs(RS) do
-  if v == "image" then RULE_IMAGE = k elseif v == "empty" then RULE_EMPTY = k
+  if v == "box" then RULE_BOX = k elseif v == "image" then RULE_IMAGE = k elseif v == "empty" then RULE_EMPTY = k
   elseif v == "user" then RULE_USER = k elseif v == "outline" then RULE_OUTLINE = k end
 end
 
@@ -320,7 +321,7 @@ hlist_out = function(st, box, left, base_v)
           end
         elseif sub == RULE_EMPTY then
           -- \nullfont / empty rule: occupies space, draws nothing
-        elseif sub == RULE_USER or sub == RULE_OUTLINE then
+        elseif sub == RULE_BOX or sub == RULE_USER or sub == RULE_OUTLINE then
           st:emit({ "u", "rule_subtype", sub }); st:flag("rule_subtype", sub)
         elseif w > 0 and (h + d) > 0 then
           st:emit({ "r", cur_h, base_v - h, w, h + d })
@@ -450,7 +451,7 @@ vlist_out = function(st, box, left, top)
           st:emit({ "i", idx, left, cur_v, w, h + d }); st.images = st.images + 1
         end
       elseif sub == RULE_EMPTY then
-      elseif sub == RULE_USER or sub == RULE_OUTLINE then
+      elseif sub == RULE_BOX or sub == RULE_USER or sub == RULE_OUTLINE then
         st:emit({ "u", "rule_subtype", sub }); st:flag("rule_subtype", sub)
       elseif w > 0 and (h + d) > 0 then
         st:emit({ "r", left, cur_v, w, h + d })

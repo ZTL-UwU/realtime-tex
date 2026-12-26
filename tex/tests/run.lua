@@ -142,6 +142,16 @@ for _, data in ipairs{ "pdf: 0 0 m 1 1 l S", "PDF:direct:0 0 m", "pdf:" } do
   check("pdf special flagged: " .. data, a == 1 and b == 1, tostring(a) .. " " .. tostring(b))
 end
 
+-- rules that draw something else than a filled rectangle are reported, not sent as rules
+for sub, name in pairs{ [1] = "box", [4] = "user", [9] = "outline" } do
+  local rule = { id = 2, subtype = sub, width = 1, height = 1 }
+  local row = dl.paragraph({ id = 1, list = { id = 0, height = 1, list = rule } })
+  local col = dl.paragraph({ id = 1, list = rule })
+  local item = row.lines[1].items[1]
+  check(name .. " rule reported", item[1] == "u" and item[2] == "rule_subtype" and item[3] == sub
+    and row.flags.rule_subtype and col.flags.rule_subtype and col.other[1][1] == "u", json.encode({ row, col }))
+end
+
 -- colour stacks (plugin #54): a host draws `other` first, then each line, possibly alone. A
 -- pop in the vertical list (after a group's \par) belongs to a push inside a line.
 local function color_at(stack, items)
