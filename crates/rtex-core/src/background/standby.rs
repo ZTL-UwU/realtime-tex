@@ -55,7 +55,7 @@ impl WarmEngine {
             ""
         };
         let hook = crate::texlive::INPUT_PATH_HOOK;
-        cmd.arg(format!("{hook}{pkg}\\input{{rtex-preamble.tex}}\\directlua{{dofile(kpse.find_file(\"rtex-bg.lua\",\"lua\") or \"rtex-bg.lua\")}}\\input{{{main}}}"));
+        cmd.arg(format!("{hook}{pkg}\\input{{rtex-preamble.tex}}\\directlua{{dofile(kpse.find_file(\"rtex-bg.lua\",\"lua\") or \"rtex-bg.lua\")}}\\relax\\input{{{main}}}"));
         cmd.stdin(crate::proc::Stdio::piped())
             .stdout(crate::proc::Stdio::piped())
             .stderr(crate::proc::Stdio::null());

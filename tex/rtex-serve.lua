@@ -679,7 +679,14 @@ local function handle_json(line)
   end
 end
 
+-- With $RTEX_HOST the engine is a WebAssembly module: it cannot block on a read. It returns to
+-- the host between two requests (at the \relax after \rtexstep), and the host calls it again
+-- when there is one.
+local host = os.getenv("RTEX_HOST") and tex.host_wait
+
 function S.step()
+  if host and not S.woken then S.woken = true; host(); return end
+  S.woken = false
   local line = stdin:read("l")
   S.t_read = gettime()
   if not line then log("stdin closed"); S.stop(); return end
