@@ -159,7 +159,7 @@ pub(super) fn deliver_layout(
                 page: *n,
                 exact: dl.is_exact(),
                 hash: next.page_hashes[n],
-                dl: (**dl).clone(),
+                dl: dl.clone(),
             })
         })
         .collect();

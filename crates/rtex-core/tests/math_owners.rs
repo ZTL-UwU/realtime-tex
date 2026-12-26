@@ -497,7 +497,7 @@ fn live_edit_and_export_keep_owners() {
             })
             .next_back()
             .expect("page 1 in a layout update");
-        assert_owners(&page.dl);
+        assert_owners(&page.dl.list());
         s.pause_background(true);
         let pos = SOURCE.find("=11 a").unwrap() + 4;
         let edit = s

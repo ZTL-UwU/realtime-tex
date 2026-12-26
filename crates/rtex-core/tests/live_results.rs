@@ -150,7 +150,7 @@ fn a_citation_is_live(name: &str, packages: &str) {
         Event::LayoutUpdate { pages_changed, .. } => pages_changed.first(),
         _ => None,
     });
-    let on_page = colors(&page.unwrap().dl.lines[..1]);
+    let on_page = colors(&page.unwrap().dl.list().lines[..1]);
     assert!(!on_page.is_empty(), "no color on the page");
     let id = d.type_before("here", "right ");
     let seen = d.until(

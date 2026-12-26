@@ -66,7 +66,7 @@ pub struct PageUpdate {
     pub page: i64,
     pub exact: bool,
     pub hash: u64,
-    pub dl: DisplayList,
+    pub dl: crate::layout::PackedPage,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -64,10 +64,11 @@ impl LayoutStore {
         let mut pnos: Vec<i64> = eu.captured.placements.iter().map(|pl| pl.page).collect();
         pnos.sort();
         pnos.dedup();
-        let pages: Vec<(i64, &DisplayList)> = pnos
+        let lists: Vec<(i64, DisplayList)> = pnos
             .iter()
-            .filter_map(|p| self.pages.get(p).map(|d| (*p, &**d)))
+            .filter_map(|p| self.pages.get(p).map(|d| (*p, d.list())))
             .collect();
+        let pages: Vec<(i64, &DisplayList)> = lists.iter().map(|(p, d)| (*p, d)).collect();
         if pages.len() != pnos.len() {
             return Err("page display lists not available".into());
         }

@@ -1,10 +1,9 @@
-//! Installing a finished pass as the current layout: units and their contexts, the mapping from units to source spans, and the page lists (a page whose bytes are unchanged keeps its decoded list).
+//! Installing a finished pass as the current layout: units and their contexts, the mapping from units to source spans, and the page lists (a page whose bytes are unchanged keeps its list).
 
-use super::{EngineUnit, LayoutStore, SnapshotSpan};
+use super::{EngineUnit, LayoutStore, PackedPage, SnapshotSpan};
 use crate::capture::{CaptureResult, CapturedParagraph, CapturedUnit};
 use crate::document::{find_inputs, strip_comment, ParaId, Revision};
 use crate::eligibility::UnitShape;
-use rtex_dl::DisplayList;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
@@ -371,7 +370,7 @@ impl LayoutStore {
 
     /// Reads the pass's page lists and returns the pages that changed.
     fn install_pages(&mut self, cap: &CaptureResult) -> anyhow::Result<Vec<i64>> {
-        // a page whose capture bytes are unchanged keeps its decoded list (after an edit most
+        // a page whose capture bytes are unchanged keeps its list (after an edit most
         // pages are): read and hash every page, decode only the others
         let mut fresh = Vec::new();
         for n in 1..=cap.json.pages {
@@ -385,7 +384,7 @@ impl LayoutStore {
             let dl = if self.page_hashes.get(&n) == Some(&h) && self.pages.contains_key(&n) {
                 None
             } else {
-                Some(Arc::new(DisplayList::from_binary(&bytes)?))
+                Some(PackedPage::new(bytes)?)
             };
             fresh.push((n, h, dl));
         }
@@ -416,6 +415,7 @@ impl LayoutStore {
 #[cfg(test)]
 mod install_tests {
     use super::*;
+    use rtex_dl::DisplayList;
 
     #[test]
     fn same_line_spans_require_a_unique_shape_match() {
@@ -607,10 +607,10 @@ mod install_tests {
         page(2, 200);
         assert_eq!(s.install(&cap(2), vec![], 1).unwrap(), vec![1, 2]);
         // page 1 is unchanged and keeps its list (the marker shows it was not parsed again)
-        Arc::make_mut(s.pages.get_mut(&1).unwrap()).depth = 7;
+        s.pages.get_mut(&1).unwrap().page_height = Some(7);
         page(2, 250);
         assert_eq!(s.install(&cap(2), vec![], 2).unwrap(), vec![2]);
-        assert_eq!(s.pages[&1].depth, 7);
+        assert_eq!(s.page_height(1), Some(7));
         assert_eq!(s.page_height(2), Some(250));
         // a page that went away is reported changed
         assert_eq!(s.install(&cap(1), vec![], 3).unwrap(), vec![2]);

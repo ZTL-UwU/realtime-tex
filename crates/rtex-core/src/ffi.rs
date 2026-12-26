@@ -266,18 +266,32 @@ pub unsafe extern "C" fn rtex_session_poll(s: *mut RtexSession, timeout_ms: u32)
     Box::into_raw(Box::new(make_event(first)))
 }
 
-fn make_event(e: Event) -> RtexEvent {
+fn make_event(mut e: Event) -> RtexEvent {
     let (kind, dls) = match &e {
         Event::ParagraphUpdate { dl, .. } => (1, vec![dl.to_binary()]),
-        Event::LayoutUpdate { pages_changed, .. } => {
-            (2, pages_changed.iter().map(|p| p.dl.to_binary()).collect())
-        }
+        Event::LayoutUpdate { pages_changed, .. } => (
+            2,
+            pages_changed
+                .iter()
+                .map(|p| p.dl.bytes().to_vec())
+                .collect(),
+        ),
         Event::Diagnostics { .. } => (3, vec![]),
         Event::EngineState { .. } => (4, vec![]),
         Event::BackgroundScheduled { .. } => (5, vec![]),
         Event::PdfExported { .. } => (6, vec![]),
     };
-    // JSON without the display-list payloads (replaced by their byte sizes)
+    // JSON without the display-list payloads (replaced by their byte sizes). They leave the event
+    // first: as JSON values, those of a long document need many times their size.
+    match &mut e {
+        Event::ParagraphUpdate { dl, .. } => *dl = Default::default(),
+        Event::LayoutUpdate { pages_changed, .. } => {
+            for p in pages_changed {
+                p.dl = Default::default();
+            }
+        }
+        _ => {}
+    }
     let mut v = serde_json::to_value(&e).unwrap();
     if let Some(obj) = v.as_object_mut() {
         if let Some(dl) = obj.get_mut("dl") {

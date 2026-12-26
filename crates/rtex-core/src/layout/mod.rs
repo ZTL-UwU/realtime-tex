@@ -168,6 +168,55 @@ pub fn snapshot_spans_of(
         .collect()
 }
 
+/// A page's display list as the capture wrote it. Decoded, a page needs about eight times the
+/// memory, and a long document has hundreds of them: whoever needs one decodes it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PackedPage {
+    bytes: Arc<[u8]>,
+    pub page_height: Option<rtex_dl::Sp>,
+    exact: bool,
+}
+
+impl PackedPage {
+    pub fn new(bytes: Vec<u8>) -> anyhow::Result<PackedPage> {
+        let dl = DisplayList::from_binary(&bytes)?;
+        Ok(PackedPage {
+            page_height: dl.page_height,
+            exact: dl.is_exact(),
+            bytes: bytes.into(),
+        })
+    }
+
+    pub fn list(&self) -> DisplayList {
+        // `new` has decoded the same bytes
+        DisplayList::from_binary(&self.bytes).unwrap_or_default()
+    }
+
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub fn is_exact(&self) -> bool {
+        self.exact
+    }
+}
+
+impl From<DisplayList> for PackedPage {
+    fn from(dl: DisplayList) -> Self {
+        PackedPage {
+            page_height: dl.page_height,
+            exact: dl.is_exact(),
+            bytes: dl.to_binary().into(),
+        }
+    }
+}
+
+impl serde::Serialize for PackedPage {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.list().serialize(s)
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct LayoutStore {
     pub layout_version: u64,
@@ -179,7 +228,7 @@ pub struct LayoutStore {
     /// Spans that are only a part of a captured paragraph (`splits_paragraph`).
     split_spans: HashSet<ParaId>,
     /// Shared with the store being built for the next layout (`successor`).
-    pub pages: BTreeMap<i64, Arc<DisplayList>>,
+    pub pages: BTreeMap<i64, PackedPage>,
     pub page_hashes: BTreeMap<i64, u64>,
     pub snapshot_spans: Vec<SnapshotSpan>,
     /// Span id → index into `snapshot_spans`.
