@@ -50,3 +50,24 @@ fn chapters_around_the_main_matter_of_koma_and_memoir() {
     chapters("scrbook");
     chapters("memoir");
 }
+
+/// Our `\markboth` for the live engine has another meaning than LaTeX's. Only a document that
+/// redefines it, here after the chapter, may get a definition of it.
+#[test]
+fn chapters_before_the_running_heads_change() {
+    let main = "\\documentclass{book}\n\\begin{document}\n\\chapter{First}\nText.\n\
+                \\renewcommand{\\markboth}[2]{}\n\\chapter{Second}\nText.\n\\end{document}\n";
+    let Some(units) = common::units("matter-marks", &[("main.tex", main)], &["book.cls"]) else {
+        return;
+    };
+    let live = units
+        .iter()
+        .filter(|u| u.name == "heading:chapter" && u.verdict.is_some())
+        .count();
+    assert_eq!(live, 2, "{units:?}");
+    let differing = differing(&units);
+    assert!(
+        differing.is_empty(),
+        "differ from the full run: {differing:?}"
+    );
+}

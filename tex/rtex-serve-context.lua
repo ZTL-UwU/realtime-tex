@@ -80,9 +80,9 @@ S.counter_base = {}
 -- name lookup per compile), else the name of its count
 S.counter_reg = {}
 S.the_base = {}
--- idle meanings of the macros the capture reports (looked up lazily)
+-- idle meanings of the macros the capture reports (looked up lazily), before our own patches
 S.macro_base = setmetatable({}, { __index = function(t, name)
-  local m = macros.meaning(name) or false
+  local m = rtex_unpatched and rtex_unpatched[name] or macros.meaning(name) or false
   rawset(t, name, m)
   return m
 end })
