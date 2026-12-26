@@ -188,15 +188,29 @@ impl EngineLoop {
         };
         #[cfg(not(target_family = "wasm"))]
         let state = StandbyState::Starting(std::thread::spawn(start));
+        // The host starts it in this call, so the old one cannot serve meanwhile. It ends first:
+        // two engines would need twice the memory.
         #[cfg(target_family = "wasm")]
-        let state = match start() {
-            Ok(srv) => StandbyState::Ready(Box::new(srv)),
-            Err(e) => {
-                log::warn!("standby server for the new bibliography: {e:#}");
+        let state = {
+            if s.link.lock().inflight.is_some() || !s.pending.lock().is_empty() {
+                self.bbl_checked = 0;
                 return false;
+            }
+            if let Some(mut old) = self.server.take() {
+                old.kill();
+            }
+            match start() {
+                Ok(srv) => StandbyState::Ready(Box::new(srv)),
+                Err(e) => {
+                    log::warn!("server for the new bibliography: {e:#}");
+                    return false;
+                }
             }
         };
         self.standby = Some(Standby { generation, state });
+        #[cfg(target_family = "wasm")]
+        return self.refresh_bibliography(wanted_gen);
+        #[cfg(not(target_family = "wasm"))]
         false
     }
 

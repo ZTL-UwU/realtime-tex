@@ -423,3 +423,49 @@ pub extern "C" fn rtex_alloc(len: usize) -> *mut u8 {
 pub unsafe extern "C" fn rtex_dealloc(p: *mut u8, len: usize) {
     drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(p, len)));
 }
+
+/// Counts what is in use, because the memory of a WebAssembly module never shrinks.
+#[cfg(target_family = "wasm")]
+mod memory {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
+    static NOW: AtomicUsize = AtomicUsize::new(0);
+    static PEAK: AtomicUsize = AtomicUsize::new(0);
+
+    fn more(bytes: usize) {
+        PEAK.fetch_max(NOW.fetch_add(bytes, Relaxed) + bytes, Relaxed);
+    }
+
+    struct Counting;
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            more(layout.size());
+            System.alloc(layout)
+        }
+        unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+            more(layout.size());
+            System.alloc_zeroed(layout)
+        }
+        unsafe fn dealloc(&self, p: *mut u8, layout: Layout) {
+            NOW.fetch_sub(layout.size(), Relaxed);
+            System.dealloc(p, layout)
+        }
+        unsafe fn realloc(&self, p: *mut u8, layout: Layout, size: usize) -> *mut u8 {
+            more(size);
+            NOW.fetch_sub(layout.size(), Relaxed);
+            System.realloc(p, layout, size)
+        }
+    }
+    #[global_allocator]
+    static COUNTING: Counting = Counting;
+
+    /// The bytes in use, or with `peak` the most since the last such call.
+    #[no_mangle]
+    pub extern "C" fn rtex_memory(peak: i32) -> usize {
+        if peak == 0 {
+            return NOW.load(Relaxed);
+        }
+        PEAK.swap(NOW.load(Relaxed), Relaxed)
+    }
+}

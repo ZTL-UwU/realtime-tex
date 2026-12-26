@@ -39,6 +39,8 @@ end
 local buf, nb
 -- M.encode's `shared`: per table `true`, then the JSON it was encoded to
 local texts
+-- where M.write sends the pieces, and how many shared tables are being encoded: their pieces stay
+local sink, inside = nil, 0
 local encode_value
 local function encode_table(v)
   if is_array(v) then
@@ -96,6 +98,7 @@ local function encode_table(v)
   end
 end
 function encode_value(v)
+  if nb > 20000 and sink and inside == 0 then sink:write(concat(buf, "", 1, nb)); nb = 0 end
   local tv = type(v)
   if tv == "number" then nb = nb + 1; buf[nb] = num(v)
   elseif tv == "string" then nb = nb + 1; buf[nb] = '"' .. esc(v) .. '"'
@@ -103,7 +106,9 @@ function encode_value(v)
     local text = texts and texts[v]
     if text == true then
       local from = nb + 1
+      inside = inside + 1
       encode_table(v)
+      inside = inside - 1
       texts[v] = concat(buf, "", from, nb)
     elseif text then nb = nb + 1; buf[nb] = text
     else encode_table(v) end
@@ -119,6 +124,14 @@ function M.encode(v, shared)
   local s = concat(buf, "", 1, nb)
   buf, nb, texts = outer, outer_n, outer_texts
   return s
+end
+
+-- The same into a file, piece by piece: a long document has tens of megabytes
+function M.write(f, v, shared)
+  buf, nb, texts, sink, inside = {}, 0, shared, f, 0
+  encode_value(v)
+  f:write(concat(buf, "", 1, nb))
+  buf, nb, texts, sink = nil, nil, nil, nil
 end
 
 -- Decoder -------------------------------------------------------------------

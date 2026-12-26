@@ -238,6 +238,9 @@ function C.begin_document()
   prev_thefmt = {}
   prev_macros = {}
   local seen = {}
+  -- names no file: tells a host that keeps snapshots which reads only look for definitions
+  local host = os.getenv("RTEX_HOST")
+  if host then io.open("/dev/rtex-scan-on") end
   scan_definitions(C.jobname .. ".tex", seen, 0)
   -- index commands are recorded afresh by each run (index_command)
   os.remove((os.getenv("RTEX_CAPTURE_DIR") or os.getenv("TEXMF_OUTPUT_DIRECTORY") or ".") ..
@@ -246,6 +249,12 @@ function C.begin_document()
   -- preamble lines blanked: definitions made there (glossary entries) are read from it
   local pre = kpse.find_file("rtex-preamble.tex")
   if pre then scan_definitions(pre, seen, 0) end
+  if host then
+    io.open("/dev/rtex-scan-off")
+    -- the memory of WebAssembly never shrinks: collect sooner than when it has doubled
+    collectgarbage("setpause", tonumber(os.getenv("RTEX_LUA_PAUSE")) or 110)
+    collectgarbage("setstepmul", tonumber(os.getenv("RTEX_LUA_STEP")) or 1000)
+  end
   for name in pairs(seen) do
     local known = false
     for i = 1, #tracked_macros do if tracked_macros[i] == name then known = true end end
@@ -585,7 +594,7 @@ function C.finish()
   local path = out_path(C.jobname .. ".rtex.json")
   local f, err = io.open(path, "w")
   if not f then error("rtex-capture: cannot write " .. path .. ": " .. tostring(err)) end
-  f:write(json.encode(out, shared))
+  json.write(f, out, shared)
   f:close()
   texio.write_nl("term and log", string.format("rtex-capture: %d paragraphs, %d units, %d pages written", #paras, #C.units, C.page))
 end

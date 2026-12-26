@@ -85,7 +85,13 @@ pub(super) async fn run_background_pass(s: &Shared) {
 
 /// A pass of a multi-pass run that took long enough to be worth showing before the run is
 /// stable (TikZ-heavy documents: 45 s per pass, three passes to converge).
-pub(super) const PROVISIONAL_LAYOUT_AFTER: Duration = Duration::from_secs(2);
+///
+/// A host that continues a pass from a snapshot has short first passes, and long ones after them.
+pub(super) const PROVISIONAL_LAYOUT_AFTER: Duration = if cfg!(target_family = "wasm") {
+    Duration::from_millis(200)
+} else {
+    Duration::from_secs(2)
+};
 
 pub(super) async fn run_background_pass_inner(s: &Shared) {
     let t0 = Instant::now();
