@@ -79,7 +79,8 @@ impl Policy {
             let rest = &text[s..];
             let rest = rest.strip_prefix('*').unwrap_or(rest);
             if let Some(b) = rest.strip_prefix('{') {
-                if let Some(e) = b.find('}') {
+                // `#1` is a parameter of a macro that defines theorems, not a name.
+                if let Some(e) = b.find('}').filter(|e| !b[..*e].contains('#')) {
                     theorem_envs.insert(b[..e].trim().to_string());
                 }
             }

@@ -469,6 +469,9 @@ fn comments_stripped() {
 fn preamble_policy() {
     let p = Policy::from_preamble("\\documentclass{book}\n\\usepackage{amsmath,graphicx}\n\\usepackage[backend=biber]{biblatex}\n\\newtheorem{theorem}{Theorem}\n% \\usepackage{booktabs}\n", &[], &[]);
     assert!(p.amsmath && p.graphicx && !p.booktabs && p.cite_ok);
+    let q = Policy::from_preamble("\\documentclass{book}\n\\newcommand{\\defthm}[2]{\\newtheorem{#1}{#2}}\n\\newtheorem{thm}{Theorem}\n", &[], &[]);
+    assert!(q.theorem_envs.contains("thm"));
+    assert!(!q.theorem_envs.iter().any(|e| e.contains('#')));
     // user macros: trusted when their bodies are allow-listed, in the mode they classify in
     let p2 = Policy::from_preamble("\\usepackage{amsmath,amssymb}\n\\usepackage[table]{xcolor}\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\abs}[1]{\\left\\lvert #1 \\right\\rvert}\n\\newcommand{\\code}[1]{\\texttt{#1}}\n\\newcommand{\\bad}{\\tikz{x}}\n\\DeclareMathOperator*{\\argmax}{arg\\,max}\n\\newcommand{\\absR}[1]{\\abs{#1}\\in\\R}\n", &[], &[]);
     assert!(
