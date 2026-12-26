@@ -187,10 +187,7 @@ pub(super) async fn run_background_pass_inner(s: &Shared) {
         // typed, then the one started when the previous pass was released (its preamble loads
         // while the body is typeset). Two snapshot directories alternate so a loading standby
         // never rewrites the files a running one reads.
-        let pre_hash = texts
-            .get(&s.cfg.main_file)
-            .and_then(|t| crate::split_preamble(t))
-            .map(|(p, _)| crate::document::hash_str(p));
+        let pre_hash = standby_preamble_hash(&texts, &s.cfg.main_file);
         let runner = async |_pass: u32| {
             standby_pass(s, pre_hash, &texts, &unit_envs, &prepare_dir, &finished).await
         };

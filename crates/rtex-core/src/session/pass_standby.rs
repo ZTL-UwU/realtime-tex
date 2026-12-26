@@ -150,3 +150,30 @@ pub(super) fn preamble_input_set(
         .map(|(p, _)| crate::document::transitive_inputs(p, texts))
         .unwrap_or_default()
 }
+
+#[test]
+fn standby_matches_snapshot_with_nested_preamble_inputs() {
+    let dir = crate::proc::temp_dir().join(format!("rtex-standby-{}", crate::proc::id()));
+    let project = dir.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let main = "main.tex";
+    let mut files = BTreeMap::from([
+        (
+            main.into(),
+            "\\input{setup}\n\\begin{document}\nText".into(),
+        ),
+        ("setup.tex".into(), "\\input{fonts}".into()),
+        ("fonts.tex".into(), "\\usepackage{mathpazo}".into()),
+    ]);
+    let snapshot =
+        crate::background::write_body_snapshot(&project, &files, main, &dir.join("snapshot"))
+            .unwrap();
+    files.get_mut(main).unwrap().push_str(" changed");
+    assert_eq!(standby_preamble_hash(&files, main), Some(snapshot));
+    files
+        .get_mut("fonts.tex")
+        .unwrap()
+        .push_str("\n\\usepackage{helvet}");
+    assert_ne!(standby_preamble_hash(&files, main), Some(snapshot));
+    std::fs::remove_dir_all(dir).unwrap();
+}
