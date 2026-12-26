@@ -5,6 +5,11 @@
 -- things with a count register named like a counter but made with \newcount\c@name (ltmermaid's
 -- \c@mermaid@diag, which names its generated PDFs). Such a register is not in \cl@@ckpt; left out,
 -- each live compile advances it from wherever the previous one left it.
+--
+-- \c@mv@<version> looks like one too, but is LaTeX's allocator of math families: \mathsf and the
+-- like take the next one on their first use, for good. The live server uses them in another order
+-- than the pass. Set back, it hands out a family that another alphabet has, and both show the
+-- fonts of the last one.
 local M = {}
 
 -- Names (without the c@ prefix): the \cl@@ckpt counters in their order, then the other count
@@ -18,7 +23,7 @@ function M.names()
   local extra = {}
   for _, cs in ipairs(tex.hashtokens()) do
     local n = cs:match("^c@([%a@]+)$")
-    if n and not seen[n] then
+    if n and not seen[n] and not n:find("^mv@") then
       local ok, t = pcall(token.create, cs)
       if ok and t and t.cmdname == "assign_int" then seen[n] = true; extra[#extra + 1] = n end
     end
