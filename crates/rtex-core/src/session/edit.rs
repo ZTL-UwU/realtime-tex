@@ -64,7 +64,13 @@ impl Session {
                 rev,
                 self.shared.policy.lock().segment_rules(),
             );
-            self.shared.files.lock().insert(rel_path.to_string(), fb);
+            {
+                let mut files = self.shared.files.lock();
+                files.insert(rel_path.to_string(), fb);
+                *self.shared.inputted.lock() = crate::document::inputted_files(&texts_of(&files));
+            }
+            // what the new file inputs itself
+            self.load_new_inputs();
             self.schedule_background();
             let edit_id = self.shared.edit_counter.fetch_add(1, Ordering::SeqCst) + 1;
             return Ok(EditResult {
@@ -348,12 +354,7 @@ impl Session {
                 }
                 let Ok(text) = std::fs::read_to_string(self.shared.cfg.project_root.join(&rel))
                 else {
-                    // missing on disk: remember it as empty so we do not retry on every edit;
-                    // the compiler reports it
-                    files.insert(
-                        rel,
-                        FileBuf::with_rules("", &mut self.shared.ids.lock(), 1, rules.clone()),
-                    );
+                    // missing on disk: not in the snapshot either, so the compiler reports it
                     continue;
                 };
                 let rev = self.shared.source_revision.load(Ordering::SeqCst);

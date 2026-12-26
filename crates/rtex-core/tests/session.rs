@@ -2038,6 +2038,55 @@ fn a_pass_past_its_time_limit_fails_and_the_next_one_runs() {
     }
 }
 
+/// An `\\input` of a file that does not exist is TeX's error to report, and the file counts once
+/// the project has it, with what it inputs itself.
+#[test]
+fn a_missing_input_is_an_error_until_the_file_is_there() {
+    if rtex_core::texlive::TexLive::discover().is_err() {
+        eprintln!("SKIP: no lualatex");
+        return;
+    }
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-session-{}-missing", rtex_core::proc::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let project = root.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let main = "\\documentclass{article}\n\\begin{document}\nSome text.\n\n\\end{document}\n";
+    std::fs::write(project.join("main.tex"), main).unwrap();
+    std::fs::write(project.join("inner.tex"), "From the inner file.\n").unwrap();
+    let mut cfg = SessionConfig::new(&project, "main.tex");
+    cfg.build_dir = root.join("build");
+    cfg.debounce = Duration::from_millis(50);
+    let s = Session::open(cfg).unwrap();
+    let ok = |event: Event| match event {
+        Event::LayoutUpdate { compile, .. } => compile == rtex_core::session::CompileStatus::Ok,
+        _ => unreachable!(),
+    };
+    assert!(ok(wait_layout(&s)));
+
+    let at = main.find("\\end{document}").unwrap();
+    let edit = Edit {
+        start_byte: at,
+        end_byte: at,
+        text: "\\input{gone}\n\n".into(),
+    };
+    s.apply_edit("main.tex", edit).unwrap();
+    let (said, _) = wait(
+        &s,
+        60,
+        |e| matches!(e, Event::Diagnostics { items, .. } if items.iter().any(|d| d.message.contains("gone"))),
+    );
+    assert!(said.is_some(), "nothing says that the file is missing");
+    assert!(!ok(wait_layout(&s)));
+
+    let text = "Now it is there.\n\n\\input{inner}\n";
+    std::fs::write(project.join("gone.tex"), text).unwrap();
+    s.set_document("gone.tex", text).unwrap();
+    assert!(ok(wait_layout(&s)));
+    assert!(!s.spans("gone.tex").is_empty());
+    assert!(!s.spans("inner.tex").is_empty(), "not loaded");
+}
+
 /// A preamble that cannot load (a missing package) fails the live engine's start once; it is
 /// not restarted until the preamble changes (#27, realtime-tex-vsc-plugin#10).
 #[test]
