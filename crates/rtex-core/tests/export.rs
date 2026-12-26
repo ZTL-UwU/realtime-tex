@@ -19,7 +19,8 @@ fn setup(
             return None;
         }
     };
-    let root = std::env::temp_dir().join(format!("rtex-export-{}-{name}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-export-{}-{name}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     generate(2, variant, FontSet::Pagella, 3, &project).unwrap();

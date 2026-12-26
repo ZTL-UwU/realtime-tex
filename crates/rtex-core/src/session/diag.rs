@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn file_line_errors_with_and_without_a_drive() {
-        let log = std::env::temp_dir().join(format!("rtex-diag-{}.log", std::process::id()));
+        let log = crate::proc::temp_dir().join(format!("rtex-diag-{}.log", crate::proc::id()));
         std::fs::write(
             &log,
             "./main.tex:12: Undefined control sequence.\nl.12 \\foo\n\
@@ -237,7 +237,7 @@ mod tests {
 
     #[test]
     fn latex_errors_keep_their_continuation_lines() {
-        let log = std::env::temp_dir().join(format!("rtex-diag-cont-{}.log", std::process::id()));
+        let log = crate::proc::temp_dir().join(format!("rtex-diag-cont-{}.log", crate::proc::id()));
         std::fs::write(
             &log,
             "(/usr/share/texmf-dist/tex/latex/l3kernel/expl3.sty\n\

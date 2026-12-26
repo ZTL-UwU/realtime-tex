@@ -635,7 +635,7 @@ fn an_end_typed_far_below_its_begin_closes_it() {
 
 #[test]
 fn an_input_name_with_a_dot_gets_the_tex_extension() {
-    let dir = std::env::temp_dir().join(format!("rtex-dotted-{}", std::process::id()));
+    let dir = crate::proc::temp_dir().join(format!("rtex-dotted-{}", crate::proc::id()));
     std::fs::create_dir_all(&dir).unwrap();
     // what lualatex reads: name.tex before name; \include only name.tex
     let main = "\\begin{document}\n\\input{chap.01}\n\\include{chap.02}\n\\subfile{chap.03}\n\

@@ -2,7 +2,7 @@ use super::tex_log::*;
 
 #[test]
 fn startup_errors_quote_the_first_tex_error() {
-    let log = std::env::temp_dir().join(format!("rtex-excerpt-{}.log", std::process::id()));
+    let log = crate::proc::temp_dir().join(format!("rtex-excerpt-{}.log", crate::proc::id()));
     std::fs::write(
         &log,
         "This is LuaHBTeX\n(./rtex-serve-g1.tex\n! LaTeX Error: File `foo.sty' not found.\n\nType X to quit.\nl.3 \\usepackage{foo}\nmore\n",

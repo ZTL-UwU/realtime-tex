@@ -15,7 +15,8 @@ fn setup(name: &str) -> Option<(TexLive, std::path::PathBuf, std::path::PathBuf)
             return None;
         }
     };
-    let root = std::env::temp_dir().join(format!("rtex-test-{}-{name}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-test-{}-{name}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     generate(2, Variant::Pure, FontSet::Pagella, 7, &project).unwrap();
@@ -34,7 +35,8 @@ fn setup_document(
             return None;
         }
     };
-    let root = std::env::temp_dir().join(format!("rtex-test-{}-{name}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-test-{}-{name}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -491,14 +493,14 @@ fn server_exits_when_the_host_dies_during_the_preamble() {
         let mut f = s[s.rfind(')')? + 2..].split(' ');
         Some((f.next()?.chars().next()?, f.next()?.parse().ok()?))
     };
-    let mut host = std::process::Command::new(std::env::current_exe().unwrap())
+    let mut host = rtex_core::proc::Command::new(std::env::current_exe().unwrap())
         .args([
             "--exact",
             "server_exits_when_the_host_dies_during_the_preamble",
         ])
         .env("RTEX_TEST_DYING_HOST", &project)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
+        .stdout(rtex_core::proc::Stdio::null())
+        .stderr(rtex_core::proc::Stdio::null())
         .spawn()
         .unwrap();
     let t0 = std::time::Instant::now();

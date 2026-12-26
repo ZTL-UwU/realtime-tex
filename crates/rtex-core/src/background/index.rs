@@ -1,9 +1,9 @@
 //! Index programs (makeindex, xindy) run between passes.
 
+use crate::proc::Command;
 use crate::texlive::TexLive;
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::process::Command;
 
 /// Index programs a document may ask for (imakeidx `program=`); anything else runs makeindex.
 pub(super) const INDEX_PROGRAMS: &[&str] = &[

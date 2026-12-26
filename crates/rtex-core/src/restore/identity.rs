@@ -1,12 +1,12 @@
 //! What a saved layout depends on outside the project's `.tex` texts: rtex's own TeX files, the
 //! TeX installation, and the project's other files.
 
+use crate::proc::Command;
 use crate::texlive::TexLive;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Mutex, OnceLock};
 use std::time::UNIX_EPOCH;
 
@@ -122,7 +122,7 @@ impl TexIdentity {
             .and_then(|p| FileStat::of(Path::new(&p)));
         let ls_r = kpsewhich(&["--expand-path=$TEXMFDBS"])
             .map(|dirs| {
-                std::env::split_paths(&dirs)
+                crate::proc::split_paths(&dirs)
                     .filter_map(|d| {
                         let d = d.to_string_lossy();
                         FileStat::of(&Path::new(d.trim_start_matches('!')).join("ls-R"))
@@ -217,7 +217,7 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("rtex-identity-{}-{name}", std::process::id()));
+        let d = crate::proc::temp_dir().join(format!("rtex-identity-{}-{name}", crate::proc::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

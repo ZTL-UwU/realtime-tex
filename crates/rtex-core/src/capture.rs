@@ -1,12 +1,12 @@
 //! Running an instrumented full LuaLaTeX pass (`rtex-capture`) and reading its results.
 
+use crate::proc::{Child, Command, ExitStatus, Stdio};
 use crate::texlive::TexLive;
 use anyhow::{bail, Context, Result};
 use rtex_dl::{DisplayList, Sp};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

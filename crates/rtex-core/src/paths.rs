@@ -1,7 +1,7 @@
 //! Paths as the platform, TeX and kpathsea want them.
 
+use crate::proc::Command;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 
 /// Separator of search-path variables (`PATH`, `TEXINPUTS`, `BIBINPUTS`, ...).
 pub const SEARCH_SEP: &str = if cfg!(windows) { ";" } else { ":" };
@@ -81,9 +81,9 @@ pub fn prepend_search(first: &str, var: &str) -> String {
 pub fn prepend_bin_dir(cmd: &mut Command, dir: &Path) {
     let mut dirs = vec![dir.to_path_buf()];
     if let Some(p) = std::env::var_os("PATH") {
-        dirs.extend(std::env::split_paths(&p));
+        dirs.extend(crate::proc::split_paths(&p));
     }
-    if let Ok(joined) = std::env::join_paths(dirs) {
+    if let Ok(joined) = crate::proc::join_paths(dirs) {
         cmd.env("PATH", joined);
     }
 }
@@ -133,7 +133,7 @@ mod tests {
 
     #[test]
     fn canonical_paths_have_no_verbatim_prefix() {
-        let c = canonical(&std::env::temp_dir()).unwrap();
+        let c = canonical(&crate::proc::temp_dir()).unwrap();
         assert!(!c.to_string_lossy().starts_with(r"\\?\"), "{c:?}");
         assert!(!tex(&c).contains('\\'), "{}", tex(&c));
     }

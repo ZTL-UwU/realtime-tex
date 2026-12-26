@@ -18,7 +18,8 @@ fn an_internal_error_falls_back_at_once_without_killing_the_engine() {
     }
     // SAFETY: set before any server is spawned; this binary holds only this test
     unsafe { std::env::set_var("RTEX_TEST_FINISH_ERROR", MARKER) };
-    let root = std::env::temp_dir().join(format!("rtex-internal-error-{}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-internal-error-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();

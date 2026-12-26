@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 
 fn kpsewhich(file: &str) -> bool {
-    std::process::Command::new("kpsewhich")
+    rtex_core::proc::Command::new("kpsewhich")
         .arg(file)
         .output()
         .map(|o| !o.stdout.is_empty())
@@ -25,7 +25,7 @@ fn newtxmath_glyphs_name_the_real_fonts() {
         eprintln!("SKIP: no newtxmath.sty");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-vf-{}", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!("rtex-vf-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();

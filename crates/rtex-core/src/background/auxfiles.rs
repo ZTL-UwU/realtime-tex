@@ -128,7 +128,7 @@ pub(super) fn biber_input(
     main_dir: &Path,
     out_dir: &Path,
     jobname: &str,
-    mut kpsewhich: std::process::Command,
+    mut kpsewhich: crate::proc::Command,
 ) -> Option<u64> {
     use std::hash::{Hash, Hasher};
     const CONF: &str = "biber.conf";
@@ -174,7 +174,7 @@ pub(super) fn biber_input(
         .bin_dir
         .iter()
         .cloned()
-        .chain(std::env::split_paths(&path))
+        .chain(crate::proc::split_paths(&path))
         .map(|d| d.join(crate::paths::exe("biber")))
         .find_map(|p| Some((std::fs::metadata(&p).ok()?, p)))?;
     (program, biber.len(), biber.modified().ok()?).hash(&mut h);
@@ -367,7 +367,7 @@ mod aux_tests {
     use super::*;
     #[test]
     fn labels_and_bibcites() {
-        let dir = std::env::temp_dir().join(format!("rtex-aux-{}", std::process::id()));
+        let dir = crate::proc::temp_dir().join(format!("rtex-aux-{}", crate::proc::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("main.aux"), "\\relax\n\\newlabel{eq:a}{{1.2}{5}}\n\\bibcite{knuth}{1}\n\\@input{ch.aux}\n\\newlabel{fig:x}{{1}{2}{Caption}{figure.1}{}}\n").unwrap();
         std::fs::write(dir.join("ch.aux"), "\\newlabel{sec:b}{{3}{7}}\n").unwrap();

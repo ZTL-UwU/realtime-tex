@@ -175,7 +175,7 @@ fn the_body_skip_must_stop_at_the_pictures_end() {
 
 #[test]
 fn cache_roundtrip() {
-    let dir = std::env::temp_dir().join(format!("rtex-piccache-{}", std::process::id()));
+    let dir = crate::proc::temp_dir().join(format!("rtex-piccache-{}", crate::proc::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let pdf = dir.join("pass.pdf");
     std::fs::create_dir_all(&dir).unwrap();

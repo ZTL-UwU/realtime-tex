@@ -22,7 +22,8 @@ fn setup(
             return None;
         }
     };
-    let root = std::env::temp_dir().join(format!("rtex-conv-{}-{name}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-conv-{}-{name}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     generate(pages, variant, FontSet::Pagella, 5, &project).unwrap();
@@ -197,7 +198,8 @@ fn a_run_an_edit_overtakes_ends_early_and_references_settle_afterwards() {
         eprintln!("SKIP: no lualatex");
         return;
     };
-    let root = std::env::temp_dir().join(format!("rtex-overtaken-{}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-overtaken-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();

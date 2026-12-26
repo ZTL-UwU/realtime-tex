@@ -1,8 +1,8 @@
 //! Locating the TeX Live binaries and preparing the environment our engine processes run in.
 
+use crate::proc::{Child, Command, Output, Stdio};
 use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output, Stdio};
 
 #[derive(Debug, Clone)]
 pub struct TexLive {
@@ -163,7 +163,7 @@ impl TexLive {
 
 fn which(name: &str) -> Result<PathBuf> {
     let path = std::env::var_os("PATH").context("PATH unset")?;
-    for dir in std::env::split_paths(&path) {
+    for dir in crate::proc::split_paths(&path) {
         let p = dir.join(crate::paths::exe(name));
         if p.is_file() {
             return Ok(p);

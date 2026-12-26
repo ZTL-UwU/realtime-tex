@@ -19,7 +19,7 @@ fn open(name: &str) -> Option<(PathBuf, Session)> {
     }
     let src =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/corpus/pictures");
-    let root = std::env::temp_dir().join(format!("rtex-{name}-{}", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!("rtex-{name}-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();

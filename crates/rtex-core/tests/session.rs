@@ -9,7 +9,8 @@ fn open(name: &str) -> Option<(Session, std::path::PathBuf)> {
         eprintln!("SKIP: no lualatex");
         return None;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-{name}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-session-{}-{name}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     generate(2, Variant::Pure, FontSet::Pagella, 11, &project).unwrap();
@@ -79,7 +80,8 @@ fn start_background_paused_holds_the_first_pass() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-paused", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-session-{}-paused", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     generate(2, Variant::Pure, FontSet::Pagella, 11, &project).unwrap();
@@ -594,7 +596,8 @@ fn multi_paragraph_span_is_one_live_unit() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-multipar", std::process::id()));
+    let root = rtex_core::proc::temp_dir()
+        .join(format!("rtex-session-{}-multipar", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -672,7 +675,8 @@ fn input_files_are_tracked() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-multi", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-session-{}-multi", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(project.join("chapters")).unwrap();
@@ -846,8 +850,10 @@ fn float_ending_an_input_file_is_live() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root =
-        std::env::temp_dir().join(format!("rtex-session-{}-input-float", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!(
+        "rtex-session-{}-input-float",
+        rtex_core::proc::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -983,7 +989,8 @@ fn count_registers_named_like_counters_are_replayed() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-countreg", std::process::id()));
+    let root = rtex_core::proc::temp_dir()
+        .join(format!("rtex-session-{}-countreg", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     let marks = root.join("marks");
@@ -1065,7 +1072,8 @@ fn user_environments_are_live() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-userenv", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-session-{}-userenv", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -1132,7 +1140,8 @@ fn title_block_is_live() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-title", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-session-{}-title", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -1199,7 +1208,8 @@ fn definitions_next_to_text_reach_the_server() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-unitdefs", std::process::id()));
+    let root = rtex_core::proc::temp_dir()
+        .join(format!("rtex-session-{}-unitdefs", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -1281,7 +1291,8 @@ fn body_setup_statements_reach_the_server() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-setup", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-session-{}-setup", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -1362,7 +1373,8 @@ fn probe_mode_verifies_and_demotes() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-probe", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-session-{}-probe", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -1546,8 +1558,10 @@ fn a_fresh_paragraph_after_a_heading_is_placed_below_it() {
         eprintln!("SKIP: {e}");
         return;
     }
-    let root =
-        std::env::temp_dir().join(format!("rtex-fresh-after-heading-{}", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!(
+        "rtex-fresh-after-heading-{}",
+        rtex_core::proc::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -1637,8 +1651,10 @@ fn edits_around_block_heading_boundary(
         eprintln!("SKIP: {e}");
         return;
     }
-    let root =
-        std::env::temp_dir().join(format!("rtex-block-heading-{}-{name}", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!(
+        "rtex-block-heading-{}-{name}",
+        rtex_core::proc::id()
+    ));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -1764,7 +1780,8 @@ fn a_fresh_paragraph_without_rows_after_a_fresh_one_keeps_the_engine_alive() {
         eprintln!("SKIP: {e}");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-fresh-empty-{}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-fresh-empty-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -1825,7 +1842,7 @@ fn an_edit_under_a_run_in_heading_goes_live_with_the_title() {
         eprintln!("SKIP: {e}");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-run-in-{}", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!("rtex-run-in-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -1942,7 +1959,8 @@ fn a_pass_past_its_time_limit_fails_and_the_next_one_runs() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-timeout", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-session-{}-timeout", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     generate(2, Variant::Pure, FontSet::Pagella, 11, &project).unwrap();
@@ -2075,7 +2093,8 @@ fn a_leaking_title_page_does_not_restart_the_engine_in_a_loop() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-titlepage", std::process::id()));
+    let root = rtex_core::proc::temp_dir()
+        .join(format!("rtex-session-{}-titlepage", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -2108,7 +2127,8 @@ fn a_crashing_warm_up_does_not_restart_the_engine_in_a_loop() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-warmcrash", std::process::id()));
+    let root = rtex_core::proc::temp_dir()
+        .join(format!("rtex-session-{}-warmcrash", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -2140,7 +2160,8 @@ fn a_probe_on_a_text_with_a_tex_error_compares_the_rows() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex-session-{}-probe-err", std::process::id()));
+    let root = rtex_core::proc::temp_dir()
+        .join(format!("rtex-session-{}-probe-err", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();

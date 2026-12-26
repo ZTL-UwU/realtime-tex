@@ -18,7 +18,8 @@ fn session_with_main(
         eprintln!("SKIP: no lualatex");
         return None;
     }
-    let root = std::env::temp_dir().join(format!("rtex-bib-{}-{name}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-bib-{}-{name}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -164,7 +165,7 @@ fn an_entry_cited_only_by_another_entry_is_resolved() {
 
 #[test]
 fn biber_runs_again_for_a_changed_database_and_not_for_an_edit() {
-    if std::process::Command::new("biber")
+    if rtex_core::proc::Command::new("biber")
         .arg("--version")
         .output()
         .is_err()
@@ -212,9 +213,9 @@ fn biber_runs_again_for_a_changed_database_and_not_for_an_edit() {
 #[test]
 fn makeindex_runs_between_passes() {
     // makeindex with no file reads stdin (empty here) and writes stdout
-    let have_makeindex = std::process::Command::new("makeindex")
+    let have_makeindex = rtex_core::proc::Command::new("makeindex")
         .arg("-q")
-        .stdin(std::process::Stdio::null())
+        .stdin(rtex_core::proc::Stdio::null())
         .output()
         .is_ok();
     if !have_makeindex {
@@ -252,7 +253,7 @@ fn glossaries_first_use_does_not_leak_between_live_compiles() {
     // \gls sets the entry's first-use switch globally: compiled live, the first compile would
     // leave it set in the server and every later one would print the short form where the
     // document (first use) prints the long one
-    let have_glossaries = std::process::Command::new("kpsewhich")
+    let have_glossaries = rtex_core::proc::Command::new("kpsewhich")
         .arg("glossaries.sty")
         .output()
         .map(|o| !o.stdout.is_empty())
@@ -306,7 +307,7 @@ fn glossaries_first_use_does_not_leak_between_live_compiles() {
 
 #[test]
 fn imakeidx_options_reach_the_index_program() {
-    let have_imakeidx = std::process::Command::new("kpsewhich")
+    let have_imakeidx = rtex_core::proc::Command::new("kpsewhich")
         .arg("imakeidx.sty")
         .output()
         .map(|o| !o.stdout.is_empty())
@@ -341,7 +342,7 @@ fn imakeidx_options_reach_the_index_program() {
 fn a_main_file_in_a_subfolder_reads_paths_relative_to_its_own_folder() {
     // as `latexmk -cd` compiles it: `\input{body}` is cv/sop/body.tex, the bibliography is two
     // folders up, and the bibliography style sits at the project root
-    let Ok(plain) = std::process::Command::new("kpsewhich")
+    let Ok(plain) = rtex_core::proc::Command::new("kpsewhich")
         .arg("plain.bst")
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
@@ -415,7 +416,7 @@ fn a_subfile_is_read_from_the_copy_and_its_units_have_source_spans() {
     // subfiles loads with \subimport, which tries the \input@path entries before the bare name:
     // the real project folder there made TeX read the saved file (not the editor's text) and
     // report it by its absolute path, so no unit of the subfile had a span (plugin #40)
-    if std::process::Command::new("kpsewhich")
+    if rtex_core::proc::Command::new("kpsewhich")
         .arg("subfiles.sty")
         .output()
         .map_or(true, |o| o.stdout.is_empty())

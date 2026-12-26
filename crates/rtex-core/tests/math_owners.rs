@@ -19,7 +19,8 @@ fn setup(name: &str, source: &str) -> Option<(TexLive, PathBuf, PathBuf)> {
             return None;
         }
     };
-    let root = std::env::temp_dir().join(format!("rtex-math-{}-{name}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-math-{}-{name}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -28,7 +29,7 @@ fn setup(name: &str, source: &str) -> Option<(TexLive, PathBuf, PathBuf)> {
 }
 
 fn package(tl: &TexLive, name: &str) -> bool {
-    let mut cmd = std::process::Command::new(
+    let mut cmd = rtex_core::proc::Command::new(
         tl.bin_dir
             .as_ref()
             .map(|p| p.join(rtex_core::paths::exe("kpsewhich")))

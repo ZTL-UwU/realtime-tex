@@ -5,7 +5,7 @@ use super::*;
 
 #[test]
 fn snapshot_copies_nested_folders() {
-    let dir = std::env::temp_dir().join(format!("rtex-snap-nested-{}", std::process::id()));
+    let dir = crate::proc::temp_dir().join(format!("rtex-snap-nested-{}", crate::proc::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let project = dir.join("project");
     std::fs::create_dir_all(project.join("a/b")).unwrap();
@@ -33,7 +33,7 @@ fn snapshot_copies_nested_folders() {
 
 #[test]
 fn snapshot_links_instead_of_copying() {
-    let dir = std::env::temp_dir().join(format!("rtex-snap-links-{}", std::process::id()));
+    let dir = crate::proc::temp_dir().join(format!("rtex-snap-links-{}", crate::proc::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let project = dir.join("project");
     std::fs::create_dir_all(project.join("fig")).unwrap();
@@ -78,7 +78,7 @@ fn snapshot_links_instead_of_copying() {
 
 #[test]
 fn snapshot_copies_other_documents_aux_only() {
-    let dir = std::env::temp_dir().join(format!("rtex-snap-aux-{}", std::process::id()));
+    let dir = crate::proc::temp_dir().join(format!("rtex-snap-aux-{}", crate::proc::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let project = dir.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -133,7 +133,7 @@ fn index_commands_follow_imakeidx() {
 
 #[test]
 fn signature_ignores_the_pass_directory() {
-    let dir = std::env::temp_dir().join(format!("rtex-sig-dir-{}", std::process::id()));
+    let dir = crate::proc::temp_dir().join(format!("rtex-sig-dir-{}", crate::proc::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let (a, b) = (dir.join("pass-0"), dir.join("pass-1"));
     for d in [&a, &b] {
@@ -165,7 +165,7 @@ fn signature_ignores_the_pass_directory() {
 
 #[test]
 fn snapshot_keeps_input_pdfs_and_drops_built_ones() {
-    let dir = std::env::temp_dir().join(format!("rtex-snap-pdf-{}", std::process::id()));
+    let dir = crate::proc::temp_dir().join(format!("rtex-snap-pdf-{}", crate::proc::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let project = dir.join("project");
     std::fs::create_dir_all(project.join("images")).unwrap();
@@ -186,7 +186,7 @@ fn snapshot_keeps_input_pdfs_and_drops_built_ones() {
 
 #[test]
 fn body_snapshot_keeps_line_numbers() {
-    let dir = std::env::temp_dir().join(format!("rtex-body-snap-{}", std::process::id()));
+    let dir = crate::proc::temp_dir().join(format!("rtex-body-snap-{}", crate::proc::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let project = dir.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -223,7 +223,7 @@ fn body_snapshot_keeps_line_numbers() {
 #[test]
 fn biber_runs_again_only_when_what_it_reads_changed() {
     use std::os::unix::fs::PermissionsExt;
-    let dir = std::env::temp_dir().join(format!("rtex-biber-again-{}", std::process::id()));
+    let dir = crate::proc::temp_dir().join(format!("rtex-biber-again-{}", crate::proc::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let (bin, src, out) = (dir.join("bin"), dir.join("src"), dir.join("out"));
     for d in [&bin, &src, &out, &dir.join("tree")] {

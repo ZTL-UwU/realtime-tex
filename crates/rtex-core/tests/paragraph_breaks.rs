@@ -25,7 +25,8 @@ fn open_with(name: &str, preamble: &str, body: &str) -> Option<Doc> {
         eprintln!("SKIP: no lualatex");
         return None;
     }
-    let root = std::env::temp_dir().join(format!("rtex-breaks-{}-{name}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-breaks-{}-{name}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();

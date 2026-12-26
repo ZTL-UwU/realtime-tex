@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub struct WarmEngine {
-    child: std::process::Child,
-    stdin: Option<std::process::ChildStdin>,
+    child: crate::proc::Child,
+    stdin: Option<crate::proc::ChildStdin>,
     pub preamble_hash: u64,
     pub src_dir: PathBuf,
     out_dir: PathBuf,
@@ -56,9 +56,9 @@ impl WarmEngine {
         };
         let hook = crate::texlive::INPUT_PATH_HOOK;
         cmd.arg(format!("{hook}{pkg}\\input{{rtex-preamble.tex}}\\directlua{{dofile(kpse.find_file(\"rtex-bg.lua\",\"lua\") or \"rtex-bg.lua\")}}\\input{{{main}}}"));
-        cmd.stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::null());
+        cmd.stdin(crate::proc::Stdio::piped())
+            .stdout(crate::proc::Stdio::piped())
+            .stderr(crate::proc::Stdio::null());
         let mut child = crate::texlive::spawn(&mut cmd).context("spawning standby lualatex")?;
         let stdin = child.stdin.take();
         Ok(WarmEngine {

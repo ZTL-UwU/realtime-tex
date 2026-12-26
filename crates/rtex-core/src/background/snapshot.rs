@@ -1,10 +1,10 @@
 //! The source snapshot a pass reads: the edited buffers as real files, everything else linked to the project.
 
+#[cfg(windows)]
+use crate::proc::Command;
 use anyhow::Result;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
-#[cfg(windows)]
-use std::process::Command;
 
 /// Write `files` (relative path → text) under `dir`, and link every other file of `project`
 /// (images, .bib, .cls …) into it so relative inputs resolve.
@@ -180,8 +180,8 @@ pub(super) fn link_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
         .arg("/J")
         .arg(dst)
         .arg(src)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
+        .stdout(crate::proc::Stdio::null())
+        .stderr(crate::proc::Stdio::null())
         .status()?
         .success();
     if ok {

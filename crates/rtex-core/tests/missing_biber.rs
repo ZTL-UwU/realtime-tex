@@ -13,7 +13,7 @@ fn a_document_shows_and_exports_its_pages_without_biber() {
         eprintln!("SKIP: no lualatex");
         return;
     };
-    let root = std::env::temp_dir().join(format!("rtex-nobiber-{}", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!("rtex-nobiber-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let (project, bin) = (root.join("project"), root.join("bin"));
     std::fs::create_dir_all(&project).unwrap();

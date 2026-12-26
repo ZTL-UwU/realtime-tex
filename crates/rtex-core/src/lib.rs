@@ -10,6 +10,7 @@ pub mod fixtures;
 pub mod layout;
 pub mod paths;
 pub mod piccache;
+pub mod proc;
 pub mod restore;
 pub mod session;
 pub mod texlive;

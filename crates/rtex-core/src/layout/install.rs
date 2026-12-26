@@ -484,7 +484,7 @@ mod install_tests {
             end_line: Some(end),
             ..Default::default()
         };
-        let dir = std::env::temp_dir().join(format!("rtex-install-ph-{}", std::process::id()));
+        let dir = crate::proc::temp_dir().join(format!("rtex-install-ph-{}", crate::proc::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let cap = CaptureResult {
             out_dir: dir.clone(),
@@ -549,7 +549,7 @@ mod install_tests {
             unit(3, "env", Some("tikzpicture"), 0, Some(2)),
         ];
         let cap = CaptureResult {
-            out_dir: std::env::temp_dir(),
+            out_dir: crate::proc::temp_dir(),
             jobname: "rtex-install-split-box".into(),
             json: crate::capture::CaptureJson {
                 units,
@@ -583,7 +583,7 @@ mod install_tests {
 
     #[test]
     fn unchanged_pages_keep_their_list() {
-        let dir = std::env::temp_dir().join(format!("rtex-install-{}", std::process::id()));
+        let dir = crate::proc::temp_dir().join(format!("rtex-install-{}", crate::proc::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let page = |n: i64, h: i64| {
             let json = format!(r#"{{"kind":"page","page":{n},"page_height":{h},"lines":[]}}"#);

@@ -14,6 +14,7 @@ mod tex_log;
 
 pub use protocol::{CompileResult, EngineError, Response, RoundTrip};
 
+use crate::proc::{Child, Command, Stdio};
 use crate::texlive::TexLive;
 use crate::transport::{Frame, Frames, Transport};
 use anyhow::{bail, Context, Result};
@@ -21,7 +22,6 @@ use rtex_dl::DisplayList;
 use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use tex_log::*;
 

@@ -11,7 +11,8 @@ fn live_editing_works_with_spaces_unicode_and_crlf() {
         eprintln!("SKIP: no lualatex");
         return;
     }
-    let root = std::env::temp_dir().join(format!("rtex paths Lê Anh Dũng {}", std::process::id()));
+    let root = rtex_core::proc::temp_dir()
+        .join(format!("rtex paths Lê Anh Dũng {}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("my project");
     std::fs::create_dir_all(&project).unwrap();

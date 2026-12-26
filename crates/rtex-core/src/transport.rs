@@ -7,11 +7,11 @@
 //!   opens the request pipe in binary mode: its stdin would be in text mode, where CR LF in a
 //!   source becomes LF (the frame's byte count no longer matches) and Ctrl-Z ends the input.
 
+use crate::proc::{Child, Command};
 use anyhow::{bail, Context, Result};
 use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
-use std::process::{Child, Command};
 use std::time::Duration;
 
 /// A frame body read from the response channel (everything after the `u32` length), or the
@@ -220,8 +220,8 @@ pub(crate) use windows::Transport;
 #[cfg(unix)]
 mod unix {
     use super::*;
+    use crate::proc::Stdio;
     use std::path::PathBuf;
-    use std::process::Stdio;
     use std::time::Instant;
 
     pub(crate) struct Transport {
@@ -235,7 +235,7 @@ mod unix {
     impl Transport {
         pub fn create(work_dir: &Path) -> Result<Transport> {
             use std::os::unix::fs::OpenOptionsExt;
-            let fifo = work_dir.join(format!("resp-{}.fifo", std::process::id()));
+            let fifo = work_dir.join(format!("resp-{}.fifo", crate::proc::id()));
             let _ = std::fs::remove_file(&fifo);
             nix::unistd::mkfifo(&fifo, nix::sys::stat::Mode::S_IRWXU).context("mkfifo")?;
             // Open once, non-blocking, so the open itself never blocks. Never close and reopen:
@@ -313,9 +313,9 @@ mod unix {
 #[cfg(windows)]
 mod windows {
     use super::*;
+    use crate::proc::Stdio;
     use std::os::windows::ffi::OsStrExt;
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
-    use std::process::Stdio;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Instant;
     use windows_sys::Win32::Foundation::{ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE};
@@ -387,7 +387,7 @@ mod windows {
         pub fn create(_work_dir: &Path) -> Result<Transport> {
             let base = format!(
                 r"\\.\pipe\rtex-{}-{}",
-                std::process::id(),
+                crate::proc::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             );
             let (req_name, resp_name) = (format!("{base}-req"), format!("{base}-resp"));

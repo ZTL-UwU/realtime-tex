@@ -38,7 +38,7 @@ fn open(name: &str, body: &str) -> Option<(Arc<Session>, PathBuf)> {
         eprintln!("SKIP: {e}");
         return None;
     }
-    let root = std::env::temp_dir().join(format!("rtex-race-{}-{name}", std::process::id()));
+    let root = crate::proc::temp_dir().join(format!("rtex-race-{}-{name}", crate::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("project")).unwrap();
     let doc = format!("\\documentclass{{article}}\n\\begin{{document}}\n{body}\\end{{document}}\n");

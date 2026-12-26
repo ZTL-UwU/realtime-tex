@@ -13,7 +13,7 @@ fn standby_pass_matches_fresh_pass() {
         eprintln!("SKIP: no lualatex");
         return;
     };
-    let root = std::env::temp_dir().join(format!("rtex-standby-{}", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!("rtex-standby-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     generate(3, Variant::Units, FontSet::LmTfm, 1, &project).unwrap();

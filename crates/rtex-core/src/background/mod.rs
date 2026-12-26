@@ -13,6 +13,7 @@ pub use snapshot::{mirror_dirs, snapshot_dir, write_body_snapshot, write_snapsho
 pub use standby::{StandbySpec, WarmEngine};
 
 use crate::capture::CaptureResult;
+use crate::proc::Command;
 use crate::texlive::TexLive;
 use anyhow::Result;
 use auxfiles::*;
@@ -20,7 +21,6 @@ use index::*;
 use parking_lot::Mutex;
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::process::Command;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BibTool {

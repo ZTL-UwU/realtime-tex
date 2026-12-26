@@ -30,7 +30,7 @@ pub fn units(name: &str, files: &[(&str, &str)], needs: &[&str]) -> Option<Vec<U
         return None;
     };
     for f in needs {
-        let found = std::process::Command::new("kpsewhich")
+        let found = rtex_core::proc::Command::new("kpsewhich")
             .arg(f)
             .output()
             .map(|o| !o.stdout.is_empty())
@@ -40,7 +40,8 @@ pub fn units(name: &str, files: &[(&str, &str)], needs: &[&str]) -> Option<Vec<U
             return None;
         }
     }
-    let root = std::env::temp_dir().join(format!("rtex-units-{}-{name}", std::process::id()));
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-units-{}-{name}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();

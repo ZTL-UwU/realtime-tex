@@ -40,7 +40,7 @@ fn group_started_paragraphs_and_tabularx_have_rows_and_outer_fonts() {
         eprintln!("SKIP: no lualatex");
         return;
     };
-    let root = std::env::temp_dir().join(format!("rtex-groups-{}", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!("rtex-groups-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
@@ -102,7 +102,7 @@ fn float_package_floats_capture_without_errors() {
         eprintln!("SKIP: no lualatex");
         return;
     };
-    let root = std::env::temp_dir().join(format!("rtex-floatsty-{}", std::process::id()));
+    let root = rtex_core::proc::temp_dir().join(format!("rtex-floatsty-{}", rtex_core::proc::id()));
     let _ = std::fs::remove_dir_all(&root);
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
