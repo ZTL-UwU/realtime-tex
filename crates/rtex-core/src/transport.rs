@@ -21,10 +21,15 @@ pub(crate) type Frame = std::io::Result<Vec<u8>>;
 /// Largest frame the reader accepts (a corrupt length must not allocate gigabytes).
 const MAX_FRAME: usize = 256 << 20;
 
+#[cfg(not(target_family = "wasm"))]
+pub(crate) type Requests = File;
+#[cfg(target_family = "wasm")]
+pub(crate) type Requests = crate::proc::ChildStdin;
+
 /// The connected channel: the request writer, the response frames, and the first frame when
 /// connecting already read it.
 pub(crate) struct Connected {
-    pub requests: File,
+    pub requests: Requests,
     pub frames: Frames,
     pub first: Option<Frame>,
 }
@@ -41,6 +46,9 @@ pub(crate) enum Frames {
     Thread(crossbeam_channel::Receiver<Frame>),
     #[cfg(target_os = "linux")]
     Direct(direct::Reader),
+    /// The engine runs when its next frame is asked for.
+    #[cfg(target_family = "wasm")]
+    Host(u32),
 }
 
 impl Frames {
@@ -49,6 +57,8 @@ impl Frames {
             Frames::Thread(rx) => rx.try_recv(),
             #[cfg(target_os = "linux")]
             Frames::Direct(r) => r.try_recv(),
+            #[cfg(target_family = "wasm")]
+            Frames::Host(_) => Err(TryRecvError::Empty),
         }
     }
 
@@ -57,6 +67,8 @@ impl Frames {
             Frames::Thread(rx) => rx.recv_timeout(timeout),
             #[cfg(target_os = "linux")]
             Frames::Direct(r) => r.recv_timeout(timeout),
+            #[cfg(target_family = "wasm")]
+            Frames::Host(id) => Child::frame(*id, timeout).ok_or(RecvTimeoutError::Timeout),
         }
     }
 }
@@ -212,10 +224,46 @@ fn spawn_reader(
     Ok(Frames::Thread(rx))
 }
 
+#[cfg(target_family = "wasm")]
+pub(crate) use host::Transport;
 #[cfg(unix)]
 pub(crate) use unix::Transport;
 #[cfg(windows)]
 pub(crate) use windows::Transport;
+
+/// The engine is a WebAssembly module beside this one. `$RTEX_HOST` tells the server to return
+/// to JavaScript when it waits for a request.
+#[cfg(target_family = "wasm")]
+mod host {
+    use super::*;
+
+    pub(crate) struct Transport;
+
+    impl Transport {
+        pub fn create(_: &Path) -> Result<Transport> {
+            Ok(Transport)
+        }
+
+        pub fn configure(&self, cmd: &mut Command) {
+            cmd.env("RTEX_HOST", "1")
+                .env("RTEX_REQ", "/dev/rtex-req")
+                .env("RTEX_RESP", "/dev/rtex");
+        }
+
+        pub fn connect(self, child: &mut Child, timeout: Duration) -> Result<Connected> {
+            let first = Child::frame(child.id(), timeout)
+                .context("timed out waiting for the server's first frame")?;
+            if first.is_err() {
+                bail!("lualatex server ended during startup");
+            }
+            Ok(Connected {
+                requests: child.stdin.take().context("no stdin")?,
+                frames: Frames::Host(child.id()),
+                first: Some(first),
+            })
+        }
+    }
+}
 
 #[cfg(unix)]
 mod unix {

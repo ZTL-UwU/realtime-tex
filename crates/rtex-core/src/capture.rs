@@ -321,6 +321,26 @@ pub fn run_capture_with(
     unit_envs: &str,
     limit: Option<Duration>,
 ) -> Result<CaptureResult> {
+    crate::proc::block_on(run_capture_async(
+        tl,
+        src_dir,
+        main,
+        out_dir,
+        instrumented,
+        unit_envs,
+        limit,
+    ))
+}
+
+pub(crate) async fn run_capture_async(
+    tl: &TexLive,
+    src_dir: &Path,
+    main: &str,
+    out_dir: &Path,
+    instrumented: bool,
+    unit_envs: &str,
+    limit: Option<Duration>,
+) -> Result<CaptureResult> {
     let (mut cmd, jobname, out_dir) =
         capture_command(tl, src_dir, main, out_dir, instrumented, unit_envs)?;
     let hook = crate::texlive::INPUT_PATH_HOOK;
@@ -334,7 +354,7 @@ pub fn run_capture_with(
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     let mut child = crate::texlive::spawn(&mut cmd).context("spawning lualatex")?;
-    let (status, stdout) = wait_within(&mut child, limit)?;
+    let (status, stdout) = wait_within(&mut child, limit).await?;
     collect_capture(
         &out_dir,
         &jobname,
@@ -348,7 +368,11 @@ pub fn run_capture_with(
 /// Wait for a pass's lualatex, reading its stdout (a full pipe would block it). After `limit`
 /// it is killed and the pass fails: a document can loop forever (`\directlua{while true do
 /// end}`), and nothing else stops a pass.
-pub fn wait_within(child: &mut Child, limit: Option<Duration>) -> Result<(ExitStatus, Vec<u8>)> {
+#[cfg(not(target_family = "wasm"))]
+pub(crate) async fn wait_within(
+    child: &mut Child,
+    limit: Option<Duration>,
+) -> Result<(ExitStatus, Vec<u8>)> {
     let mut so = child
         .stdout
         .take()
@@ -377,6 +401,34 @@ pub fn wait_within(child: &mut Child, limit: Option<Duration>) -> Result<(ExitSt
         },
     };
     Ok((child.wait().context("waiting for lualatex")?, stdout))
+}
+
+#[cfg(target_family = "wasm")]
+pub(crate) async fn wait_within(
+    child: &mut Child,
+    limit: Option<Duration>,
+) -> Result<(ExitStatus, Vec<u8>)> {
+    use std::task::Poll;
+    let t0 = Instant::now();
+    if let Some(l) = limit {
+        child.kill_after(l);
+    }
+    let status = std::future::poll_fn(|_| match child.try_wait() {
+        Ok(Some(s)) if s.code().is_some() => Poll::Ready(Ok(s)),
+        // killed by the host, or late
+        Ok(s) if s.is_some() || limit.is_some_and(|l| t0.elapsed() > l) => {
+            let _ = child.kill();
+            Poll::Ready(Err(anyhow::anyhow!(
+                "lualatex was stopped after {} s, the time limit of a pass (does the document \
+                 loop forever?)",
+                limit.unwrap_or_default().as_secs_f64()
+            )))
+        }
+        Ok(_) => Poll::Pending,
+        Err(e) => Poll::Ready(Err(e.into())),
+    })
+    .await?;
+    Ok((status, child.output_so_far()))
 }
 
 /// The lualatex command for a pass over `src_dir`, without its final `\input` argument.

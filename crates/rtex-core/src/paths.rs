@@ -11,7 +11,7 @@ pub const SEARCH_SEP: &str = if cfg!(windows) { ";" } else { ":" };
 /// equal to the same path from `read_dir`. (Canonical paths also expand 8.3 short names such as
 /// `RUNNER~1`, whose `~` TeX reads as an active character.)
 pub fn canonical(p: &Path) -> std::io::Result<PathBuf> {
-    Ok(strip_verbatim(p.canonicalize()?))
+    Ok(strip_verbatim(crate::proc::canonicalize(p)?))
 }
 
 fn strip_verbatim(p: PathBuf) -> PathBuf {
@@ -90,7 +90,9 @@ pub fn prepend_bin_dir(cmd: &mut Command, dir: &Path) {
 
 /// The file name of an executable on this platform (`lualatex.exe` on Windows).
 pub fn exe(name: &str) -> String {
-    format!("{name}{}", std::env::consts::EXE_SUFFIX)
+    // as WebAssembly the programs keep their plain names: the host finds them by those
+    let suffix = if cfg!(windows) { ".exe" } else { "" };
+    format!("{name}{suffix}")
 }
 
 #[cfg(test)]

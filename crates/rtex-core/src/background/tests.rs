@@ -274,7 +274,7 @@ fn biber_runs_again_only_when_what_it_reads_changed() {
     let memo = Default::default();
     // how often Biber was started since the last call, in a run of one pass
     let started = || {
-        let mut pass = |_| {
+        let pass = |_| {
             Ok(CaptureResult {
                 out_dir: out.clone(),
                 jobname: "main".into(),
@@ -294,7 +294,12 @@ fn biber_runs_again_only_when_what_it_reads_changed() {
             bib: BibTool::Auto,
             biber_ran_on: &memo,
         };
-        let outcome = run_pass_with_runner(plan, &mut pass, &mut |_, _| true).unwrap();
+        let outcome = crate::proc::block_on(run_pass_with_runner(
+            plan,
+            async |n| pass(n),
+            &mut |_, _| true,
+        ))
+        .unwrap();
         assert!(outcome.bib_ran);
         let runs = std::fs::read_to_string(dir.join("runs")).unwrap_or_default();
         let _ = std::fs::remove_file(dir.join("runs"));

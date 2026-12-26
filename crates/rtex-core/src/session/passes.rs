@@ -16,13 +16,13 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-pub(super) fn background_thread(s: Arc<Shared>) {
+pub(super) async fn background_loop(s: Arc<Shared>) {
     prepare_standby(&s);
     restore_saved_layout(&s);
-    while let Ok(cmd) = s.bg_signal.1.recv() {
+    while let Ok(cmd) = crate::proc::recv(&s.bg_signal.1, None).await {
         match cmd {
             BgCmd::Quit => break,
-            BgCmd::Export(job, out) => run_export(&s, job, out),
+            BgCmd::Export(job, out) => run_export(&s, job, out).await,
             BgCmd::Pass => {
                 if s.bg_paused.load(Ordering::SeqCst) {
                     s.bg_pending_while_paused.store(true, Ordering::SeqCst);
@@ -35,11 +35,11 @@ pub(super) fn background_thread(s: Arc<Shared>) {
                     s.cfg.debounce
                 };
                 loop {
-                    match s.bg_signal.1.recv_timeout(debounce) {
+                    match crate::proc::recv(&s.bg_signal.1, Some(debounce)).await {
                         Ok(BgCmd::Pass) => continue,
                         Ok(BgCmd::Quit) => return,
                         Ok(BgCmd::Export(job, out)) => {
-                            run_export(&s, job, out);
+                            run_export(&s, job, out).await;
                             continue;
                         }
                         Err(_) => break,
@@ -48,7 +48,7 @@ pub(super) fn background_thread(s: Arc<Shared>) {
                 if s.shutdown.load(Ordering::SeqCst) {
                     break;
                 }
-                run_background_pass(&s);
+                run_background_pass(&s).await;
                 prepare_standby(&s);
             }
         }
@@ -77,9 +77,9 @@ pub(super) fn snapshot(s: &Shared) -> (BTreeMap<String, String>, Vec<SnapshotSpa
     (texts, spans, rev)
 }
 
-pub(super) fn run_background_pass(s: &Shared) {
+pub(super) async fn run_background_pass(s: &Shared) {
     s.bg_running.store(true, Ordering::SeqCst);
-    run_background_pass_inner(s);
+    run_background_pass_inner(s).await;
     s.bg_running.store(false, Ordering::SeqCst);
 }
 
@@ -87,7 +87,7 @@ pub(super) fn run_background_pass(s: &Shared) {
 /// stable (TikZ-heavy documents: 45 s per pass, three passes to converge).
 pub(super) const PROVISIONAL_LAYOUT_AFTER: Duration = Duration::from_secs(2);
 
-pub(super) fn run_background_pass_inner(s: &Shared) {
+pub(super) async fn run_background_pass_inner(s: &Shared) {
     let t0 = Instant::now();
     let (texts, spans, rev) = snapshot(s);
     let snap_dir = snapshot_dir(&s.cfg.build_dir);
@@ -185,8 +185,8 @@ pub(super) fn run_background_pass_inner(s: &Shared) {
             .get(&s.cfg.main_file)
             .and_then(|t| crate::split_preamble(t))
             .map(|(p, _)| crate::document::hash_str(p));
-        let mut runner = |_pass: u32| -> Result<crate::capture::CaptureResult> {
-            standby_pass(s, pre_hash, &texts, &unit_envs, &prepare_dir, &finished)
+        let runner = async |_pass: u32| {
+            standby_pass(s, pre_hash, &texts, &unit_envs, &prepare_dir, &finished).await
         };
         run_pass_with_runner(
             crate::background::PassPlan {
@@ -198,14 +198,15 @@ pub(super) fn run_background_pass_inner(s: &Shared) {
                 bib: s.cfg.bib_tool,
                 biber_ran_on: &s.biber_ran_on,
             },
-            &mut runner,
+            runner,
             &mut on_pass,
         )
+        .await
     } else {
         // plain passes: a fresh lualatex per pass in pass-0 (sequential, so one directory)
         let dir = pass_dir(s, 0);
-        let mut runner = |_pass: u32| -> Result<crate::capture::CaptureResult> {
-            plain_pass(s, &dir, &snap_dir, &unit_envs, &prepare_dir, &finished)
+        let runner = async |_pass: u32| {
+            plain_pass(s, &dir, &snap_dir, &unit_envs, &prepare_dir, &finished).await
         };
         run_pass_with_runner(
             crate::background::PassPlan {
@@ -217,9 +218,10 @@ pub(super) fn run_background_pass_inner(s: &Shared) {
                 bib: s.cfg.bib_tool,
                 biber_ran_on: &s.biber_ran_on,
             },
-            &mut runner,
+            runner,
             &mut on_pass,
         )
+        .await
     };
     let outcome = match result {
         Ok(o) => o,
@@ -403,7 +405,7 @@ pub(super) fn project_inputs(
 
 /// One pass in a standby engine: the one prepared while the user typed if its preamble is
 /// current, else a new one. Starts the next standby in the other slot before running.
-fn standby_pass(
+async fn standby_pass(
     s: &Shared,
     pre_hash: Option<u64>,
     texts: &BTreeMap<String, String>,
@@ -443,18 +445,20 @@ fn standby_pass(
     if let Ok(next) = spawn_standby(s, texts, unit_envs, other) {
         *s.standby.lock() = Some(next);
     }
-    let cap = w.run(
-        &s.cfg.project_root,
-        texts,
-        &s.cfg.main_file,
-        Some(s.cfg.pass_timeout),
-    )?;
+    let cap = w
+        .run_async(
+            &s.cfg.project_root,
+            texts,
+            &s.cfg.main_file,
+            Some(s.cfg.pass_timeout),
+        )
+        .await?;
     finished(&cap);
     Ok(cap)
 }
 
 /// One pass in a fresh LuaLaTeX, in `dir`.
-fn plain_pass(
+async fn plain_pass(
     s: &Shared,
     dir: &Path,
     snap_dir: &Path,
@@ -463,7 +467,7 @@ fn plain_pass(
     finished: &dyn Fn(&crate::capture::CaptureResult),
 ) -> Result<crate::capture::CaptureResult> {
     prepare_dir(dir);
-    let cap = crate::capture::run_capture_with(
+    let cap = crate::capture::run_capture_async(
         &s.tl,
         snap_dir,
         &s.cfg.main_file,
@@ -471,7 +475,8 @@ fn plain_pass(
         true,
         unit_envs,
         Some(s.cfg.pass_timeout),
-    )?;
+    )
+    .await?;
     finished(&cap);
     Ok(cap)
 }

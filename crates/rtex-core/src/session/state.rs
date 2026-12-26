@@ -75,7 +75,7 @@ pub(super) struct InFlight {
 /// engine thread owns the server and reads every result, in order.
 #[derive(Default)]
 pub(super) struct EngineLink {
-    pub(super) writer: Option<std::fs::File>,
+    pub(super) writer: Option<crate::transport::Requests>,
     pub(super) generation: u64,
     pub(super) inflight: Option<InFlight>,
     pub(super) contexts_sent: HashSet<i64>,

@@ -16,10 +16,9 @@ pub use protocol::{CompileResult, EngineError, Response, RoundTrip};
 
 use crate::proc::{Child, Command, Stdio};
 use crate::texlive::TexLive;
-use crate::transport::{Frame, Frames, Transport};
+use crate::transport::{Frame, Frames, Requests, Transport};
 use anyhow::{bail, Context, Result};
 use rtex_dl::DisplayList;
-use std::fs::File;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -31,7 +30,7 @@ pub(crate) const WATCHDOG: &str = "engine watchdog";
 pub struct FastServer {
     child: Child,
     /// The request channel (the server's stdin on Unix, a named pipe on Windows).
-    stdin: File,
+    stdin: Requests,
     /// Frames from the response channel, in order (see `transport::Frames`).
     frames: Frames,
     /// A frame `wait_readable` took off the channel, not yet parsed.
@@ -175,7 +174,11 @@ impl FastServer {
                 .ok()
                 .and_then(|v| v.parse().ok())
                 .map(Duration::from_micros)
-                .unwrap_or(Duration::from_millis(3)),
+                .unwrap_or(Duration::from_millis(if cfg!(target_family = "wasm") {
+                    0
+                } else {
+                    3
+                })),
             next_req: 1,
         };
         match s.recv()? {
@@ -372,7 +375,7 @@ impl FastServer {
 
     /// A second handle on the request channel so another thread can submit compile frames
     /// directly (the owner keeps reading results in order).
-    pub fn stdin_clone(&self) -> Result<File> {
+    pub(crate) fn stdin_clone(&self) -> Result<Requests> {
         Ok(self.stdin.try_clone()?)
     }
 

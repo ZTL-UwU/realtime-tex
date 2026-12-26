@@ -91,8 +91,33 @@ pub fn run_pass_with(
     unit_envs: &str,
     limit: Option<std::time::Duration>,
 ) -> Result<PassOutcome> {
-    let mut runner = |_pass: u32| {
-        crate::capture::run_capture_with(
+    crate::proc::block_on(run_pass_async(
+        tl,
+        snapshot_dir,
+        main,
+        out_dir,
+        max_passes,
+        bib,
+        instrumented,
+        unit_envs,
+        limit,
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn run_pass_async(
+    tl: &TexLive,
+    snapshot_dir: &Path,
+    main: &str,
+    out_dir: &Path,
+    max_passes: u32,
+    bib: BibTool,
+    instrumented: bool,
+    unit_envs: &str,
+    limit: Option<std::time::Duration>,
+) -> Result<PassOutcome> {
+    let runner = async |_pass: u32| {
+        crate::capture::run_capture_async(
             tl,
             snapshot_dir,
             main,
@@ -101,6 +126,7 @@ pub fn run_pass_with(
             unit_envs,
             limit,
         )
+        .await
     };
     run_pass_with_runner(
         PassPlan {
@@ -112,9 +138,10 @@ pub fn run_pass_with(
             bib,
             biber_ran_on: &Default::default(),
         },
-        &mut runner,
+        runner,
         &mut |_, _| true,
     )
+    .await
 }
 
 /// Where and how a sequence of passes runs.
@@ -136,9 +163,9 @@ pub struct PassPlan<'a> {
 /// `WarmEngine` that already holds the preamble). Each pass may run in its own directory
 /// (`CaptureResult::out_dir`); `aux_dir` holds the aux family the first pass starts from.
 /// `on_pass` sees every pass that another one follows; false ends the run there, not stable.
-pub fn run_pass_with_runner(
-    plan: PassPlan,
-    runner: &mut dyn FnMut(u32) -> Result<CaptureResult>,
+pub(crate) async fn run_pass_with_runner(
+    plan: PassPlan<'_>,
+    mut runner: impl AsyncFnMut(u32) -> Result<CaptureResult>,
     on_pass: &mut dyn FnMut(&CaptureResult, u32) -> bool,
 ) -> Result<PassOutcome> {
     let PassPlan {
@@ -170,7 +197,7 @@ pub fn run_pass_with_runner(
     let mut stable = false;
     while passes < max_passes {
         passes += 1;
-        let cap = runner(passes)?;
+        let cap = runner(passes).await?;
         let out_dir = cap.out_dir.clone();
         let out_dir = out_dir.as_path();
         let bcf = out_dir.join(format!("{jobname}.bcf"));

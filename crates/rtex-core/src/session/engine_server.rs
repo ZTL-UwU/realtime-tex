@@ -20,6 +20,7 @@ pub(super) struct Standby {
 }
 
 pub(super) enum StandbyState {
+    #[cfg(not(target_family = "wasm"))]
     Starting(std::thread::JoinHandle<Result<FastServer>>),
     Ready(Box<FastServer>),
 }
@@ -86,6 +87,7 @@ impl EngineLoop {
     pub(super) fn refresh_bibliography(&mut self, wanted_gen: u64) -> bool {
         let s = self.s.clone();
         if let Some(mut sb) = self.standby.take() {
+            #[cfg(not(target_family = "wasm"))]
             if let StandbyState::Starting(handle) = sb.state {
                 if !handle.is_finished() {
                     sb.state = StandbyState::Starting(handle);
@@ -101,7 +103,9 @@ impl EngineLoop {
                     Err(_) => return false,
                 }
             }
-            let StandbyState::Ready(mut srv) = sb.state else {
+            #[allow(irrefutable_let_patterns)]
+            let StandbyState::Ready(mut srv) = sb.state
+            else {
                 unreachable!()
             };
             // only onto the server it was started to replace (a preamble change meanwhile
@@ -171,7 +175,7 @@ impl EngineLoop {
         let preamble = effective_preamble(&texts_of(&s.files.lock()), &s.cfg.main_file);
         let generation = wanted_gen + 1;
         let s2 = s.clone();
-        let handle = std::thread::spawn(move || {
+        let start = move || {
             FastServer::spawn_with(
                 &s2.tl,
                 &s2.cfg.project_root,
@@ -181,11 +185,18 @@ impl EngineLoop {
                 aux.as_deref(),
                 s2.cfg.debug_dir.is_some(),
             )
-        });
-        self.standby = Some(Standby {
-            generation,
-            state: StandbyState::Starting(handle),
-        });
+        };
+        #[cfg(not(target_family = "wasm"))]
+        let state = StandbyState::Starting(std::thread::spawn(start));
+        #[cfg(target_family = "wasm")]
+        let state = match start() {
+            Ok(srv) => StandbyState::Ready(Box::new(srv)),
+            Err(e) => {
+                log::warn!("standby server for the new bibliography: {e:#}");
+                return false;
+            }
+        };
+        self.standby = Some(Standby { generation, state });
         false
     }
 
@@ -200,6 +211,7 @@ impl EngineLoop {
         if healthy {
             return true;
         }
+        #[cfg(not(target_family = "wasm"))]
         if self.server.is_some() && self.server_generation != wanted_gen {
             let mut g = wanted_gen;
             loop {
@@ -222,7 +234,7 @@ impl EngineLoop {
         let (aux, aux_layout) = layout_aux(&s);
         if self.failed_start == Some((wanted_gen, aux_layout)) {
             // wait for a preamble edit (a new generation) or a new pass instead of retrying
-            let _ = s.pending_signal.1.recv_timeout(Duration::from_millis(200));
+            self.rest(Duration::from_millis(200));
             return false;
         }
         let preamble = effective_preamble(&texts_of(&s.files.lock()), &s.cfg.main_file);

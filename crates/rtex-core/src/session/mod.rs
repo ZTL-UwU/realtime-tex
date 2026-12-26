@@ -31,7 +31,7 @@ mod engine_results;
 mod engine_server;
 mod events;
 mod export;
-#[cfg(test)]
+#[cfg(all(test, not(target_family = "wasm")))]
 mod install_race;
 mod live;
 mod pass_deliver;
@@ -54,7 +54,17 @@ pub struct Session {
     events: Receiver<Event>,
     /// Events taken out by a poll but handed back (C ABI returns one event per call).
     requeued: Mutex<std::collections::VecDeque<Event>>,
+    #[cfg(not(target_family = "wasm"))]
     threads: Vec<std::thread::JoinHandle<()>>,
+    #[cfg(target_family = "wasm")]
+    turns: std::cell::RefCell<Turns>,
+}
+
+/// What the threads do natively, in turns: whenever the host asks for events.
+#[cfg(target_family = "wasm")]
+struct Turns {
+    engine: EngineLoop,
+    background: Option<std::pin::Pin<Box<dyn std::future::Future<Output = ()>>>>,
 }
 
 impl Session {
@@ -154,29 +164,38 @@ impl Session {
             pic_scan: Mutex::new(None),
             fast_failures: Mutex::new(BTreeMap::new()),
         });
+        #[cfg(not(target_family = "wasm"))]
         let mut threads = Vec::new();
+        #[cfg(not(target_family = "wasm"))]
         {
             let s = shared.clone();
             threads.push(
                 std::thread::Builder::new()
                     .name("rtex-engine".into())
-                    .spawn(move || engine_thread(s))?,
+                    .spawn(move || engine_loop(s).run())?,
             );
         }
+        #[cfg(not(target_family = "wasm"))]
         {
             let s = shared.clone();
             threads.push(
                 std::thread::Builder::new()
                     .name("rtex-background".into())
-                    .spawn(move || background_thread(s))?,
+                    .spawn(move || crate::proc::block_on(background_loop(s)))?,
             );
         }
         shared.bg_signal.0.send(BgCmd::Pass).ok();
         shared.pending_signal.0.send(()).ok(); // eager server start
         Ok(Session {
+            #[cfg(target_family = "wasm")]
+            turns: std::cell::RefCell::new(Turns {
+                engine: engine_loop(shared.clone()),
+                background: Some(Box::pin(background_loop(shared.clone()))),
+            }),
             shared,
             events: rx,
             requeued: Mutex::new(std::collections::VecDeque::new()),
+            #[cfg(not(target_family = "wasm"))]
             threads,
         })
     }
@@ -279,7 +298,7 @@ impl Session {
     pub fn poll(&self, timeout: Duration) -> Vec<Event> {
         let mut v: Vec<Event> = self.requeued.lock().drain(..).collect();
         if v.is_empty() {
-            if let Ok(e) = self.events.recv_timeout(timeout) {
+            if let Some(e) = self.next_event(timeout) {
                 v.push(e);
             }
         }
@@ -309,14 +328,14 @@ impl Session {
             if now >= deadline {
                 return (None, others);
             }
-            match self.events.recv_timeout(deadline - now) {
-                Ok(e) => {
+            match self.next_event(deadline - now) {
+                Some(e) => {
                     if pred(&e) {
                         return (Some(e), others);
                     }
                     others.push(e);
                 }
-                Err(_) => return (None, others),
+                None => return (None, others),
             }
         }
     }
@@ -325,8 +344,55 @@ impl Session {
         self.shared.shutdown.store(true, Ordering::SeqCst);
         self.shared.pending_signal.0.send(()).ok();
         self.shared.bg_signal.0.send(BgCmd::Quit).ok();
+        #[cfg(not(target_family = "wasm"))]
         for t in self.threads.drain(..) {
             let _ = t.join();
+        }
+        #[cfg(target_family = "wasm")]
+        {
+            let turns = self.turns.get_mut();
+            turns.engine.turn();
+            turns.background = None;
+            if let Some(w) = self.shared.standby.lock().take() {
+                w.kill();
+            }
+        }
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    fn next_event(&self, timeout: Duration) -> Option<Event> {
+        self.events.recv_timeout(timeout).ok()
+    }
+
+    /// Takes turns until there is an event. Work that is there gets done, also with a timeout
+    /// of zero.
+    #[cfg(target_family = "wasm")]
+    fn next_event(&self, timeout: Duration) -> Option<Event> {
+        use std::task::{Context, Waker};
+        let until = Instant::now() + timeout;
+        loop {
+            if let Ok(e) = self.events.try_recv() {
+                return Some(e);
+            }
+            let mut turns = self.turns.borrow_mut();
+            turns.engine.turn();
+            if !turns.engine.idle {
+                continue;
+            }
+            if let Some(b) = &mut turns.background {
+                let done = b.as_mut().poll(&mut Context::from_waker(Waker::noop()));
+                if done.is_ready() {
+                    turns.background = None;
+                }
+            }
+            if !self.events.is_empty() || !self.shared.pending.lock().is_empty() {
+                continue;
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return None;
+            }
+            crate::proc::idle(left);
         }
     }
 }

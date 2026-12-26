@@ -4,10 +4,10 @@ use super::diag::*;
 use super::events::*;
 use super::passes::*;
 use super::state::*;
-use crate::background::{run_pass_with, write_snapshot};
+use crate::background::{run_pass_async, write_snapshot};
 use std::path::PathBuf;
 
-pub(super) fn run_export(s: &Shared, job: u64, out: PathBuf) {
+pub(super) async fn run_export(s: &Shared, job: u64, out: PathBuf) {
     let (texts, _spans, _rev) = snapshot(s);
     let snap_dir = s.cfg.build_dir.join("export-src");
     if let Err(e) = write_snapshot(&s.cfg.project_root, &texts, &s.cfg.main_file, &snap_dir) {
@@ -24,7 +24,7 @@ pub(super) fn run_export(s: &Shared, job: u64, out: PathBuf) {
         return;
     }
     let out_dir = s.cfg.build_dir.join("export");
-    match run_pass_with(
+    match run_pass_async(
         &s.tl,
         &snap_dir,
         &s.cfg.main_file,
@@ -34,7 +34,9 @@ pub(super) fn run_export(s: &Shared, job: u64, out: PathBuf) {
         false,
         "",
         Some(s.cfg.pass_timeout),
-    ) {
+    )
+    .await
+    {
         Ok(o) => {
             let diags = parse_log(&o.capture.log);
             let errors = diags.iter().filter(|d| d.severity == "error").count();

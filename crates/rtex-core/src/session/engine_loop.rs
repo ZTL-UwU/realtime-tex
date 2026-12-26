@@ -13,7 +13,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-pub(super) fn engine_thread(s: Arc<Shared>) {
+pub(super) fn engine_loop(s: Arc<Shared>) -> EngineLoop {
     EngineLoop {
         s,
         server: None,
@@ -24,8 +24,10 @@ pub(super) fn engine_thread(s: Arc<Shared>) {
         bbl_checked: u64::MAX,
         swapped_from: None,
         failed_start: None,
+        idle: false,
+        #[cfg(target_family = "wasm")]
+        settling: None,
     }
-    .run();
 }
 
 /// The engine thread's own state: the server it owns and what it has sent to that server.
@@ -48,6 +50,11 @@ pub(super) struct EngineLoop {
     /// (generation, layout version) of the last start that failed: the same preamble with the
     /// same `.aux` fails the same way, so it is not started again until one of them changes.
     pub(super) failed_start: Option<(u64, u64)>,
+    /// The last turn had nothing to do.
+    pub(super) idle: bool,
+    /// A generation the server does not have yet, and since when it is the latest.
+    #[cfg(target_family = "wasm")]
+    pub(super) settling: Option<(u64, Instant)>,
 }
 
 /// What the probe of a unit decided for this iteration.
@@ -63,37 +70,71 @@ impl EngineLoop {
     /// queued request; 3. (re)start the server; 3b. send labels; 4. send the context; 4b. probe
     /// (probe mode); 5. send the compile. A step that settles the iteration returns false (or
     /// nothing to go on with) and the loop starts over.
+    #[cfg(not(target_family = "wasm"))]
     pub(super) fn run(mut self) {
-        loop {
-            if self.s.shutdown.load(Ordering::SeqCst) {
-                reset_link(&self.s);
-                if let Some(mut srv) = self.server.take() {
-                    let _ = srv.shutdown();
-                }
-                return;
+        while self.turn() {}
+    }
+
+    /// False when the session has ended.
+    pub(super) fn turn(&mut self) -> bool {
+        self.idle = false;
+        if self.s.shutdown.load(Ordering::SeqCst) {
+            reset_link(&self.s);
+            if let Some(mut srv) = self.server.take() {
+                let _ = srv.shutdown();
             }
-            let wanted_gen = self.s.engine_generation.load(Ordering::SeqCst);
-            if self.collect_inflight(wanted_gen) {
-                continue;
+            return false;
+        }
+        let wanted_gen = self.s.engine_generation.load(Ordering::SeqCst);
+        if self.collect_inflight(wanted_gen) || self.refresh_bibliography(wanted_gen) {
+            return true;
+        }
+        #[cfg(target_family = "wasm")]
+        if self.is_settling(wanted_gen) {
+            self.idle = true;
+            return true;
+        }
+        let Some(req) = self.next_request(wanted_gen) else {
+            return true;
+        };
+        if !self.ensure_server(wanted_gen) {
+            let failed = self.failed_start.is_some_and(|(gen, _)| gen == wanted_gen);
+            if let Some(req) = req.filter(|r| failed && !r.warmup) {
+                demote_span(&self.s, &req, "the live engine did not start");
             }
-            if self.refresh_bibliography(wanted_gen) {
-                continue;
-            }
-            let Some(req) = self.next_request(wanted_gen) else {
-                continue;
-            };
-            if !self.ensure_server(wanted_gen) {
-                let failed = self.failed_start.is_some_and(|(gen, _)| gen == wanted_gen);
-                if let Some(req) = req.filter(|r| failed && !r.warmup) {
-                    demote_span(&self.s, &req, "the live engine did not start");
-                }
-                continue;
-            }
-            if !self.sync_labels(wanted_gen) {
-                continue;
-            }
-            let Some(req) = req else { continue };
+            return true;
+        }
+        if !self.sync_labels(wanted_gen) {
+            return true;
+        }
+        if let Some(req) = req {
             self.serve(req, wanted_gen);
+        }
+        true
+    }
+
+    /// Waits for a signal, or leaves that to whoever takes the turns.
+    pub(super) fn rest(&mut self, d: Duration) {
+        self.idle = true;
+        #[cfg(not(target_family = "wasm"))]
+        let _ = self.s.pending_signal.1.recv_timeout(d);
+        #[cfg(target_family = "wasm")]
+        let _ = d;
+    }
+
+    /// The preamble was edited, and may be edited again within the debounce time.
+    #[cfg(target_family = "wasm")]
+    fn is_settling(&mut self, wanted_gen: u64) -> bool {
+        if self.server.is_none() || self.server_generation == wanted_gen {
+            self.settling = None;
+            return false;
+        }
+        match self.settling {
+            Some((g, since)) if g == wanted_gen => since.elapsed() < self.s.cfg.debounce,
+            _ => {
+                self.settling = Some((wanted_gen, Instant::now()));
+                true
+            }
         }
     }
 
@@ -162,7 +203,7 @@ impl EngineLoop {
             && self.server_generation == wanted_gen
             && self.server.as_mut().unwrap().is_alive()
         {
-            let _ = s.pending_signal.1.recv_timeout(Duration::from_millis(200));
+            self.rest(Duration::from_millis(200));
             return None;
         }
         let mut req = req;

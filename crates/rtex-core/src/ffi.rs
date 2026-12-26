@@ -396,3 +396,16 @@ mod tests {
         }
     }
 }
+
+/// Room for a string that JavaScript passes in: only it calls this library without a C runtime.
+#[cfg(target_family = "wasm")]
+#[no_mangle]
+pub extern "C" fn rtex_alloc(len: usize) -> *mut u8 {
+    Box::into_raw(vec![0u8; len].into_boxed_slice()) as *mut u8
+}
+
+#[cfg(target_family = "wasm")]
+#[no_mangle]
+pub unsafe extern "C" fn rtex_dealloc(p: *mut u8, len: usize) {
+    drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(p, len)));
+}

@@ -85,6 +85,16 @@ impl WarmEngine {
     /// Typeset the body: refresh the snapshot texts (same preamble), release the engine and
     /// collect the pass like a fresh run (killed after `limit`).
     pub fn run(
+        self,
+        project: &Path,
+        files: &BTreeMap<String, String>,
+        main: &str,
+        limit: Option<std::time::Duration>,
+    ) -> Result<CaptureResult> {
+        crate::proc::block_on(self.run_async(project, files, main, limit))
+    }
+
+    pub(crate) async fn run_async(
         mut self,
         project: &Path,
         files: &BTreeMap<String, String>,
@@ -106,7 +116,7 @@ impl WarmEngine {
             stdin.flush().ok();
             drop(stdin);
         }
-        let (status, stdout) = crate::capture::wait_within(&mut self.child, limit)?;
+        let (status, stdout) = crate::capture::wait_within(&mut self.child, limit).await?;
         collect_capture(
             &self.out_dir,
             &self.jobname,

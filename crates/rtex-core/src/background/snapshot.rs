@@ -167,6 +167,11 @@ pub(super) fn link_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
     std::os::unix::fs::symlink(src, dst)
 }
 
+#[cfg(target_family = "wasm")]
+pub(super) fn link_dir(_: &Path, _: &Path) -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
 /// A symbolic link needs Developer Mode or an elevated process; a junction needs neither and
 /// reaches other drives.
 #[cfg(windows)]
@@ -200,6 +205,8 @@ pub(super) fn link_file(src: &Path, dst: &Path) -> Result<()> {
     let linked = std::os::unix::fs::symlink(src, dst).is_ok();
     #[cfg(windows)]
     let linked = std::os::windows::fs::symlink_file(src, dst).is_ok();
+    #[cfg(target_family = "wasm")]
+    let linked = false;
     if linked || std::fs::hard_link(src, dst).is_ok() {
         return Ok(());
     }

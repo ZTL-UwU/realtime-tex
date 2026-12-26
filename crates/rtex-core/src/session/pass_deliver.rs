@@ -189,7 +189,7 @@ pub(super) fn deliver_layout(
             (source_state(), files.clone(), s.policy.lock().clone())
         };
         let units = placements_and_eligibility(&next, &files, &policy);
-        #[cfg(test)]
+        #[cfg(all(test, not(target_family = "wasm")))]
         super::install_race::before_swap(s);
         (source_state() == at).then_some((at, units))
     });
