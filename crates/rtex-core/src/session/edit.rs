@@ -123,7 +123,8 @@ impl Session {
             });
             let blank_lines = fb.only_blank_lines(&edit) && !fb.in_split_env(start);
             let breaks = fb.breaks_after_envs(&edit);
-            let outcome = fb.apply(&edit, &mut self.shared.ids.lock(), rev);
+            let mut outcome = fb.apply(&edit, &mut self.shared.ids.lock(), rev);
+            Split::track(&mut self.split.lock(), fb, &edit, rev, &mut outcome);
             let now_setup = outcome
                 .touched
                 .iter()
@@ -499,5 +500,87 @@ impl Session {
             }
         }
         Ok((requests, primary, any_background))
+    }
+}
+
+/// Inserting a paragraph can split an environment and retire its id. If the next
+/// edit exactly undoes that insertion, the original unit is back. Its id lets
+/// the ordinary layout checks and probe run against the original capture.
+#[derive(Clone)]
+pub(super) struct Split {
+    rev: Revision,
+    inserted: std::ops::Range<usize>,
+    original: ParaId,
+    first: ParaId,
+}
+
+impl Split {
+    fn track(
+        last: &mut Option<Self>,
+        fb: &mut FileBuf,
+        edit: &Edit,
+        rev: Revision,
+        outcome: &mut EditOutcome,
+    ) {
+        let previous = last.take();
+        if outcome.preamble_changed || !outcome.touched.is_empty() {
+            return;
+        }
+        let start = edit.start_byte;
+        if start == edit.end_byte && outcome.removed.len() == 1 && outcome.added.len() > 1 {
+            *last = Some(Self {
+                rev,
+                inserted: start..start + edit.text.len(),
+                original: outcome.removed[0],
+                first: outcome.added[0],
+            });
+        } else if let Some(split) = previous {
+            if rev == split.rev + 1
+                && edit.text.is_empty()
+                && split.inserted == (start..edit.end_byte)
+                && outcome.removed.first() == Some(&split.first)
+                && outcome.added.len() == 1
+            {
+                let id = &mut outcome.added[0];
+                if let Some(span) = fb.spans.iter_mut().find(|sp| sp.id == *id) {
+                    span.id = split.original;
+                    *id = split.original;
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn undo_split_preserves_only_the_restored_unit() {
+    use crate::document::IdAllocator;
+    let text = "A first line.\nSome text before\n\\begin{itemize}\n\\item A\n\\end{itemize}\n";
+    let mut ids = IdAllocator(0);
+    let mut fb = FileBuf::new(text, &mut ids, 0);
+    let start = text.find("Some").unwrap();
+    let add = Edit {
+        start_byte: start,
+        end_byte: start,
+        text: "\n\nAnother paragraph.\n\n".into(),
+    };
+    let mut last = None;
+    let mut split = fb.apply(&add, &mut ids, 1);
+    Split::track(&mut last, &mut fb, &add, 1, &mut split);
+    assert!(last.is_some(), "{split:?}");
+    for replacement in ["", "Other. "] {
+        let mut copy = fb.clone();
+        let undo = Edit {
+            start_byte: start,
+            end_byte: start + add.text.len(),
+            text: replacement.into(),
+        };
+        let mut result = copy.apply(&undo, &mut ids, 2);
+        let mut saved = last.clone();
+        Split::track(&mut saved, &mut copy, &undo, 2, &mut result);
+        assert_eq!(result.added == split.removed, replacement.is_empty());
+        assert_eq!(
+            copy.span(split.removed[0]).is_some(),
+            replacement.is_empty()
+        );
     }
 }

@@ -51,6 +51,7 @@ use state::*;
 
 pub struct Session {
     shared: Arc<Shared>,
+    split: Mutex<Option<edit::Split>>,
     events: Receiver<Event>,
     /// Events taken out by a poll but handed back (C ABI returns one event per call).
     requeued: Mutex<std::collections::VecDeque<Event>>,
@@ -187,6 +188,7 @@ impl Session {
         shared.bg_signal.0.send(BgCmd::Pass).ok();
         shared.pending_signal.0.send(()).ok(); // eager server start
         Ok(Session {
+            split: Mutex::new(None),
             #[cfg(target_family = "wasm")]
             turns: std::cell::RefCell::new(Turns {
                 engine: engine_loop(shared.clone()),
