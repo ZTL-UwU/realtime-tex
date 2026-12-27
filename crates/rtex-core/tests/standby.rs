@@ -140,6 +140,10 @@ fn a_standby_pass_can_include_from_a_new_folder() {
     .unwrap();
     std::fs::create_dir_all(project.join("sub")).unwrap();
     std::fs::write(project.join("sub/late.tex"), "Late.\n").unwrap();
+    // A folder that is named like a file of an earlier pass takes no place from it.
+    std::fs::create_dir_all(project.join("data")).unwrap();
+    std::fs::write(project.join("data/one.csv"), "1").unwrap();
+    std::fs::write(root.join("warm/data"), "written").unwrap();
     files.insert("sub/late.tex".into(), "Late.\n".into());
     let pass = engine.run(&project, &files, "main.tex", None).unwrap();
     assert!(pass.exit_ok, "the pass failed");

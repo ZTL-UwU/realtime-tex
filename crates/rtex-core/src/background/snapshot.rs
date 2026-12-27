@@ -231,6 +231,10 @@ pub fn mirror_dirs(src: &Path, out: &Path, depth: usize) -> Result<()> {
         }
         if entry.path().is_dir() {
             let sub = out.join(&name);
+            // the document has written a file with that name
+            if sub.is_file() {
+                continue;
+            }
             std::fs::create_dir_all(&sub)?;
             mirror_dirs(&entry.path(), &sub, depth + 1)?;
         }
