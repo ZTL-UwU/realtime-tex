@@ -7,6 +7,8 @@ This fork is the source of the LaTeX engine that [unitex](https://github.com/ZTL
 - **WebAssembly.** The core also builds for `wasm32-wasip1`, where there are no threads, processes and pipes. Natively it works as before.
 - **Memory.** Pages stay packed, and equal tables of a capture are kept once. This applies everywhere, because a long document in a browser tab has little memory.
 - **Two bugs.** A macro parameter such as `#1` in `\newtheorem{#1}{#2}` is no longer taken for the name of an environment. A saved box, such as an image with `trim, clip`, is reported as something that the display list cannot show, instead of being sent as a black rectangle.
+- **More edits stay live.** The comparison with the full run leaves out what does not change a paragraph: how the preamble was expanded, counters of LaTeX's own maths families, and the form in which `\markboth` was given. A split that is undone gives the paragraph back its place.
+- **Missing files.** A file that an edit starts to input and that does not exist is TeX's error to report, and not an empty file.
 
 ## How the core runs as WebAssembly
 
