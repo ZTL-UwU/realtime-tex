@@ -71,8 +71,11 @@ impl Session {
             }
             // what the new file inputs itself
             self.load_new_inputs();
-            self.schedule_background();
             let edit_id = self.shared.edit_counter.fetch_add(1, Ordering::SeqCst) + 1;
+            if self.is_preamble_outdated() {
+                return Ok(self.preamble_result(rel_path, rev, edit_id, EditOutcome::default()));
+            }
+            self.schedule_background();
             return Ok(EditResult {
                 edit_id,
                 source_revision: rev,
@@ -146,15 +149,9 @@ impl Session {
             outcome.preamble_changed = true;
         }
         if outcome.preamble_changed {
-            self.on_preamble_edit(rel_path, rev);
-            return Ok(EditResult {
-                edit_id,
-                source_revision: rev,
-                outcome,
-                routed: "preamble".into(),
-                reasons: vec!["preamble changed".into()],
-                host_us: [t_start.elapsed().as_micros() as u64, 0, 0],
-            });
+            let mut result = self.preamble_result(rel_path, rev, edit_id, outcome);
+            result.host_us[0] = t_start.elapsed().as_micros() as u64;
+            return Ok(result);
         }
         let t_seg = t_start.elapsed();
         if blank_lines
@@ -188,6 +185,11 @@ impl Session {
             })
         {
             self.load_new_inputs();
+            if self.is_preamble_outdated() {
+                let mut result = self.preamble_result(rel_path, rev, edit_id, outcome);
+                result.host_us[0] = t_start.elapsed().as_micros() as u64;
+                return Ok(result);
+            }
         }
         // Every body span the edit touched or created is routed (a split compiles both halves,
         // a merge the merged paragraph, a fresh paragraph borrows a context); the first one in
@@ -375,6 +377,33 @@ impl Session {
         added
     }
 
+    /// Do the texts give the live engine another preamble than the last change of it did? A file
+    /// that the document reads from now on can hold definitions, wherever it is read.
+    fn is_preamble_outdated(&self) -> bool {
+        let texts = texts_of(&self.shared.files.lock());
+        let preamble = effective_preamble(&texts, &self.shared.cfg.main_file);
+        crate::document::hash_str(&preamble) != *self.shared.preamble_hash.lock()
+    }
+
+    fn preamble_result(
+        &self,
+        rel_path: &str,
+        rev: Revision,
+        edit_id: u64,
+        mut outcome: EditOutcome,
+    ) -> EditResult {
+        outcome.preamble_changed = true;
+        self.on_preamble_edit(rel_path, rev);
+        EditResult {
+            edit_id,
+            source_revision: rev,
+            outcome,
+            routed: "preamble".into(),
+            reasons: vec!["preamble changed".into()],
+            host_us: [0, 0, 0],
+        }
+    }
+
     /// An edit changed the preamble: rebuild the policy from it, re-segment the files whose rules
     /// changed, restart the live engine and schedule a pass.
     fn on_preamble_edit(&self, rel_path: &str, rev: Revision) {
@@ -384,6 +413,7 @@ impl Session {
             let files = self.shared.files.lock();
             let texts = texts_of(&files);
             let preamble = effective_preamble(&texts, &self.shared.cfg.main_file);
+            *self.shared.preamble_hash.lock() = crate::document::hash_str(&preamble);
             *self.shared.preamble_inputs.lock() =
                 preamble_input_set(&texts, &self.shared.cfg.main_file);
             *self.shared.inputted.lock() = crate::document::inputted_files(&texts);

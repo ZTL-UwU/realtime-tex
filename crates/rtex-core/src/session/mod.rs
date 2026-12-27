@@ -154,6 +154,7 @@ impl Session {
             tl,
             policy: Mutex::new(policy),
             preamble_inputs: Mutex::new(preamble_inputs),
+            preamble_hash: Mutex::new(crate::document::hash_str(&preamble)),
             inputted: Mutex::new(crate::document::inputted_files(&texts)),
             edit_counter: AtomicU64::new(0),
             live: Mutex::new(LiveUnits::default()),

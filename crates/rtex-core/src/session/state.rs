@@ -126,6 +126,8 @@ pub(super) struct Shared {
     pub(super) policy: Mutex<Policy>,
     /// Files the preamble `\input`s: an edit to one of them is a preamble change.
     pub(super) preamble_inputs: Mutex<std::collections::BTreeSet<String>>,
+    /// Of the preamble that `policy` was made from (`effective_preamble`).
+    pub(super) preamble_hash: Mutex<u64>,
     /// Files read with `\input` anywhere (see `document::fast_source`).
     pub(super) inputted: Mutex<std::collections::BTreeSet<String>>,
     pub(super) edit_counter: AtomicU64,
