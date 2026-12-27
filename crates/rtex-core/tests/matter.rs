@@ -71,3 +71,26 @@ fn chapters_before_the_running_heads_change() {
         "differ from the full run: {differing:?}"
     );
 }
+
+/// Our `\markboth` stands in for LaTeX's own only. One that the preamble defines can set text.
+#[test]
+fn chapters_with_running_heads_of_the_preamble() {
+    for (name, definition) in [
+        ("robust", "\\DeclareRobustCommand{\\markboth}[2]{[MARK:#1]}"),
+        ("plain", "\\renewcommand{\\markboth}[2]{[MARK:#1]}"),
+    ] {
+        let main = format!(
+            "\\documentclass{{book}}\n{definition}\n\\begin{{document}}\n\\chapter{{First}}\nText.\n\
+             \\renewcommand{{\\markboth}}[2]{{}}\n\\chapter{{Second}}\nText.\n\\end{{document}}\n"
+        );
+        let files = [("main.tex", main.as_str())];
+        let Some(units) = common::units(&format!("matter-{name}"), &files, &["book.cls"]) else {
+            return;
+        };
+        let differing = differing(&units);
+        assert!(
+            differing.is_empty(),
+            "{name}: differ from the full run: {differing:?}"
+        );
+    }
+}

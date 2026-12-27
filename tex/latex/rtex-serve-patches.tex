@@ -8,16 +8,26 @@
 %
 % 1. Running-head marks. \markright/\markboth insert \marks nodes that only the output routine
 %    reads; the unit box is never shipped. Keep the one typesetting side effect (a \nobreak
-%    penalty in vertical mode after a heading). A document may redefine them too, so what they
-%    meant before is kept: a unit gets a definition only if the document has changed it
-%    (rtex-serve-context.lua). LaTeX's own cannot be read again as text, for its expl3 names.
+%    penalty in vertical mode after a heading). Only LaTeX's own are replaced (the driver keeps
+%    them before the preamble as \rtex@markright and \rtex@markboth): others can set text. The
+%    body may redefine them too, so what they meant before is kept: a unit gets a definition
+%    only if the document has changed it (rtex-serve-context.lua). LaTeX's own cannot be read
+%    again as text, for its expl3 names.
 \directlua{
-  local macros = dofile(kpse.find_file("rtex-macros.lua", "lua") or "rtex-macros.lua")
-  rtex_unpatched = { markright = macros.meaning("markright"), markboth = macros.meaning("markboth") }
+  rtex_macros = dofile(kpse.find_file("rtex-macros.lua", "lua") or "rtex-macros.lua")
+  rtex_unpatched = {}
 }
 \ifcsname markright \endcsname
-  \expandafter\def\csname markright \endcsname#1{\if@nobreak\ifvmode\nobreak\fi\fi}%
-  \expandafter\def\csname markboth \endcsname#1#2{\if@nobreak\ifvmode\nobreak\fi\fi}%
+  \expandafter\ifx\csname markright \endcsname\rtex@markright
+    \directlua{rtex_unpatched.markright = rtex_macros.meaning("markright")}%
+    \expandafter\def\csname markright \endcsname#1{\if@nobreak\ifvmode\nobreak\fi\fi}%
+  \fi
+\fi
+\ifcsname markboth \endcsname
+  \expandafter\ifx\csname markboth \endcsname\rtex@markboth
+    \directlua{rtex_unpatched.markboth = rtex_macros.meaning("markboth")}%
+    \expandafter\def\csname markboth \endcsname#1#2{\if@nobreak\ifvmode\nobreak\fi\fi}%
+  \fi
 \fi
 %
 % 2. Math font setup. \glb@settings rebuilds \math@fonts (3 \pickup@font per math group, ~40
