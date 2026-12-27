@@ -108,7 +108,7 @@ impl Session {
             crate::eligibility::setup_statements(&crate::eligibility::strip_comments(text))
                 .is_some()
         };
-        let (mut outcome, setup_span, blank_lines, break_moved) = {
+        let (mut outcome, setup_span, blank_lines, break_moved, new_inputs) = {
             let mut files = self.shared.files.lock();
             // under the lock: whoever holds it sees no revision whose text is still to come
             rev = self.shared.source_revision.fetch_add(1, Ordering::SeqCst) + 1;
@@ -132,6 +132,7 @@ impl Session {
             });
             let blank_lines = fb.only_blank_lines(&edit) && !fb.in_split_env(start);
             let breaks = fb.breaks_after_envs(&edit);
+            let inputs = fb.inputs_near(&edit);
             let mut outcome = fb.apply(&edit, &mut self.shared.ids.lock(), rev);
             Split::track(&mut self.split.lock(), fb, &edit, rev, &mut outcome);
             let now_setup = outcome
@@ -143,7 +144,14 @@ impl Session {
                 .breaks_after_envs(&edit)
                 .iter()
                 .any(|(id, now)| breaks.contains(&(*id, !now)));
-            (outcome, was_setup || now_setup, blank_lines, break_moved)
+            let new_inputs = fb.changed_inputs(&inputs);
+            (
+                outcome,
+                was_setup || now_setup,
+                blank_lines,
+                break_moved,
+                new_inputs,
+            )
         };
         if setup_span || self.shared.preamble_inputs.lock().contains(rel_path) {
             outcome.preamble_changed = true;
@@ -171,7 +179,7 @@ impl Session {
         }
         // a new \input/\include line: load the file so its paragraphs get spans (and contexts
         // from the next pass)
-        if outcome
+        let has_inputs = outcome
             .touched
             .iter()
             .chain(outcome.added.iter())
@@ -182,14 +190,13 @@ impl Session {
                     .and_then(|fb| fb.span_text(*id))
                     .map(|t| !crate::document::input_targets(t).is_empty())
                     .unwrap_or(false)
-            })
-        {
-            self.load_new_inputs();
-            if self.is_preamble_outdated() {
-                let mut result = self.preamble_result(rel_path, rev, edit_id, outcome);
-                result.host_us[0] = t_start.elapsed().as_micros() as u64;
-                return Ok(result);
-            }
+            });
+        let has_loaded = has_inputs && self.load_new_inputs() > 0;
+        // a file that is read from here on, or not any more, can hold definitions
+        if (new_inputs || has_loaded) && self.is_preamble_outdated() {
+            let mut result = self.preamble_result(rel_path, rev, edit_id, outcome);
+            result.host_us[0] = t_start.elapsed().as_micros() as u64;
+            return Ok(result);
         }
         // Every body span the edit touched or created is routed (a split compiles both halves,
         // a merge the merged paragraph, a fresh paragraph borrows a context); the first one in

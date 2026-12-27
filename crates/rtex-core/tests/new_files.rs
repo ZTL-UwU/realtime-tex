@@ -191,3 +191,45 @@ fn definitions_of_a_new_body_file_reach_the_live_engine() {
     );
     p.session.close();
 }
+
+/// The definitions of a file go with the line that reads it.
+#[test]
+fn definitions_of_a_file_that_is_not_read_any_more_leave_the_live_engine() {
+    let main = "\\documentclass{article}\n\\usepackage{xcolor}\\definecolor{accent}{rgb}{1,0,0}\n\
+                \\begin{document}\nHello \\textcolor{accent}{world}.\n\nThe end.\n\\end{document}\n";
+    let Some(p) = open("undo", main) else { return };
+    p.write("setup.tex", "\\definecolor{accent}{rgb}{0,0,1}\n");
+    let with = |line: &str| main.replace("\nHello", &format!("\n{line}\n\nHello"));
+    let check = |text: &str, color: &str, what: &str| {
+        p.write("main.tex", text);
+        assert_eq!(p.settle(), CompileStatus::Ok);
+        let colors = p.live("world", "there");
+        assert!(has(&colors, color), "{what}: {colors:?}");
+        // back again, so that the next step changes nothing but the line
+        p.live("there", "world");
+    };
+    check(&with("\\input{setup}"), BLUE, "added");
+    check(main, RED, "undone");
+    check(&with("\\input{setup}"), BLUE, "added again");
+    check(&with("% \\input{setup}"), RED, "commented out");
+    check(&with("\\input{setup}"), BLUE, "not a comment any more");
+    check(&with("Other text."), RED, "replaced");
+    p.session.close();
+}
+
+#[test]
+fn an_edit_beside_an_input_keeps_the_live_engine() {
+    let main =
+        "\\documentclass{article}\n\\begin{document}\nSome text\n\\input{part}\nand more.\n\n\
+                The end.\n\\end{document}\n";
+    let Some(p) = open("beside", main) else {
+        return;
+    };
+    p.write("part.tex", "of a part\n");
+    assert_eq!(p.settle(), CompileStatus::Ok);
+    let generation = p.session.versions().engine_generation;
+    let routed = p.write("main.tex", &main.replace("Some text", "Some more text"));
+    assert_ne!(routed, "preamble");
+    assert_eq!(p.session.versions().engine_generation, generation);
+    p.session.close();
+}

@@ -702,3 +702,32 @@ fn an_environment_stored_in_an_argument_is_not_open() {
         assert_eq!(units.len(), 1, "{units:?}");
     }
 }
+
+/// Only then the session compares what the files of the document define.
+#[test]
+fn an_edit_says_whether_it_changes_the_inputs() {
+    let text = "Text.\n\nBefore\n\\input{a}\nafter.\n\n% note\n\\input{b}\n\nThe end.\n";
+    let changes = |old: &str, new: &str| {
+        let mut ids = IdAllocator(0);
+        let mut fb = FileBuf::new(text, &mut ids, 1);
+        let at = text.find(old).unwrap();
+        let edit = Edit {
+            start_byte: at,
+            end_byte: at + old.len(),
+            text: new.into(),
+        };
+        let near = fb.inputs_near(&edit);
+        fb.apply(&edit, &mut ids, 2);
+        fb.changed_inputs(&near)
+    };
+    assert!(!changes("Before", "Right before"));
+    assert!(!changes("after", ""));
+    assert!(!changes("The end", "It ends"));
+    assert!(!changes("Text.\n", "Text.\n\n"));
+    assert!(changes("\\input{a}\n", ""));
+    assert!(changes("\\input{a}", "% \\input{a}"));
+    assert!(changes("{a}", "{c}"));
+    assert!(changes("The end", "\\input{c}"));
+    assert!(changes("note\n", "note ")); // the next line is part of the comment now
+    assert!(changes(&text[7..text.len() - 9], ""));
+}

@@ -7,6 +7,14 @@ use super::{
 };
 use std::ops::Range;
 
+/// See `FileBuf::inputs_near`.
+pub(crate) struct InputsNear {
+    from: usize,
+    /// How much text comes after it, which an edit does not change.
+    behind: usize,
+    targets: Vec<String>,
+}
+
 impl FileBuf {
     pub fn new(text: &str, ids: &mut IdAllocator, rev: Revision) -> FileBuf {
         Self::with_rules(text, ids, rev, SegmentRules::default())
@@ -70,6 +78,33 @@ impl FileBuf {
     }
     pub fn span_text(&self, id: ParaId) -> Option<&str> {
         self.span(id).map(|s| &self.text[s.range.clone()])
+    }
+
+    /// The files read by the lines and spans that `edit` touches: `changed_inputs` compares them
+    /// after `apply`.
+    pub(crate) fn inputs_near(&self, edit: &Edit) -> InputsNear {
+        let text = &self.text;
+        let mut from = text[..edit.start_byte].rfind('\n').map_or(0, |i| i + 1);
+        let mut to = text[edit.end_byte..]
+            .find('\n')
+            .map_or(text.len(), |i| edit.end_byte + i);
+        for sp in &self.spans {
+            if sp.range.start <= edit.end_byte && edit.start_byte <= sp.range.end {
+                from = from.min(sp.range.start);
+                to = to.max(sp.range.end);
+            }
+        }
+        InputsNear {
+            from,
+            behind: text.len() - to,
+            targets: super::input_targets(&text[from..to]),
+        }
+    }
+
+    /// Does the text read other files there than it did, or in another order?
+    pub(crate) fn changed_inputs(&self, near: &InputsNear) -> bool {
+        let text = &self.text[near.from..self.text.len() - near.behind];
+        super::input_targets(text) != near.targets
     }
 
     /// The edit adds or removes blank lines between two spans that keep at least one: any number
