@@ -106,6 +106,8 @@ impl WarmEngine {
         if h != self.preamble_hash {
             anyhow::bail!("standby preamble differs from the snapshot");
         }
+        // folders that are new since it started, for the .aux files of \include
+        mirror_dirs(&self.src_dir, &self.out_dir, 0)?;
         {
             use std::io::Write;
             let mut stdin = self

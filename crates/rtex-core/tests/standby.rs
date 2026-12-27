@@ -111,3 +111,37 @@ fn standby_pass_matches_fresh_pass() {
         );
     }
 }
+
+/// A file in a folder that did not exist when the engine started: `\include` writes an .aux there.
+#[test]
+fn a_standby_pass_can_include_from_a_new_folder() {
+    let Ok(tl) = TexLive::discover() else {
+        eprintln!("SKIP: no lualatex");
+        return;
+    };
+    let root =
+        rtex_core::proc::temp_dir().join(format!("rtex-standby-{}-folder", rtex_core::proc::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let project = root.join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let main = "\\documentclass{article}\n\\begin{document}\nText.\n\\include{sub/late}\n\\end{document}\n";
+    std::fs::write(project.join("main.tex"), main).unwrap();
+    let mut files = BTreeMap::from([("main.tex".to_string(), main.to_string())]);
+    let engine = WarmEngine::spawn(rtex_core::background::StandbySpec {
+        tl: &tl,
+        project: &project,
+        files: &files,
+        main: "main.tex",
+        src_dir: &root.join("src-body"),
+        out_dir: &root.join("warm"),
+        instrumented: true,
+        unit_envs: "",
+    })
+    .unwrap();
+    std::fs::create_dir_all(project.join("sub")).unwrap();
+    std::fs::write(project.join("sub/late.tex"), "Late.\n").unwrap();
+    files.insert("sub/late.tex".into(), "Late.\n".into());
+    let pass = engine.run(&project, &files, "main.tex", None).unwrap();
+    assert!(pass.exit_ok, "the pass failed");
+    assert_eq!(pass.json.pages, 2);
+}
